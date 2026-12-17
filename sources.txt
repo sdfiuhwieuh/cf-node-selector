@@ -1,0 +1,11 @@
+# 每行一个优选源 URL（支持 # 开头的注释行）
+https://bestcf.pages.dev/domain/all.txt
+https://bestcf.pages.dev/vps789/top100.txt
+https://bestcf.pages.dev/domain/ygkkk/all.txt
+https://bestcf.pages.dev/domain/qms/all.txt
+https://bestcf.pages.dev/wetest/ipv4.txt
+https://bestcf.pages.dev/uouin/all.txt
+https://bestcf.pages.dev/xinyitang3/ipv4.txt
+https://bestcf.pages.dev/lzj/all.txt
+https://api.soso.sryze.cc/AutoSubFBot.txt
+https://bestcf.pages.dev/gslege/Cfxyz.txt

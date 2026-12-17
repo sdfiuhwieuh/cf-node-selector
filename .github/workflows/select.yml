@@ -1,0 +1,62 @@
+name: Select Best CF & ProxyIP Nodes
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Scoring mode (b2 or local)"
+        required: false
+        default: "b2"
+        type: choice
+        options:
+          - b2
+          - local
+      top:
+        description: "Max nodes per output list"
+        required: false
+        default: "50"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: select-nodes
+  cancel-in-progress: false
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Fetch, probe, speedtest, and rank nodes
+        run: |
+          python select_nodes.py \
+            --mode "${{ inputs.mode || 'b2' }}" \
+            --top "${{ inputs.top || '50' }}"
+
+      - name: Commit updated lists
+        run: |
+          if [ -z "$(git status --porcelain out/)" ]; then
+            echo "No output changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add out/
+          git commit -m "chore: update selected nodes ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git pull --rebase --autostash
+          git push
