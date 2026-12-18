@@ -1,22 +1,24 @@
 {
-  "updated_utc": "2026-12-17T21:51:05Z",
+  "updated_utc": "2026-12-18T01:32:03Z",
   "mode": "b2",
   "summary": {
-    "sources_ok": 10,
-    "sources_total": 10,
-    "raw_unique_entries": 391,
-    "expanded_candidates": 504,
-    "stage1_alive": 494,
-    "stage2_measured": 137,
+    "sources_ok": 16,
+    "sources_total": 16,
+    "raw_unique_entries": 476,
+    "expanded_candidates": 575,
+    "stage1_verified": 531,
+    "stage2_measured": 89,
+    "selected_top20": 20,
     "selected_best": 50,
     "selected_cf": 50,
-    "selected_proxyip": 43
+    "selected_proxyip": 21,
+    "selected_ipv6": 0
   },
   "sources": [
     {
-      "url": "https://bestcf.pages.dev/uouin/all.txt",
+      "url": "https://bestcf.pages.dev/domain/all.txt",
       "ok": true,
-      "parsed": 40
+      "parsed": 82
     },
     {
       "url": "https://bestcf.pages.dev/domain/qms/all.txt",
@@ -24,9 +26,14 @@
       "parsed": 7
     },
     {
-      "url": "https://bestcf.pages.dev/gslege/Cfxyz.txt",
+      "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
       "ok": true,
-      "parsed": 10
+      "parsed": 13
+    },
+    {
+      "url": "https://bestcf.pages.dev/vps789/top100.txt",
+      "ok": true,
+      "parsed": 100
     },
     {
       "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
@@ -34,29 +41,54 @@
       "parsed": 15
     },
     {
+      "url": "https://bestcf.pages.dev/uouin/all.txt",
+      "ok": true,
+      "parsed": 40
+    },
+    {
+      "url": "https://bestcf.pages.dev/xinyitang3/ipv4.txt",
+      "ok": true,
+      "parsed": 18
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpTop20",
+      "ok": true,
+      "parsed": 20
+    },
+    {
       "url": "https://bestcf.pages.dev/lzj/all.txt",
       "ok": true,
       "parsed": 50
     },
     {
-      "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
+      "url": "https://bestcf.pages.dev/gslege/Cfxyz.txt",
       "ok": true,
-      "parsed": 13
+      "parsed": 10
     },
     {
-      "url": "https://bestcf.pages.dev/domain/all.txt",
-      "ok": true,
-      "parsed": 82
-    },
-    {
-      "url": "https://bestcf.pages.dev/xinyitang3/ipv4.txt",
+      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4",
       "ok": true,
       "parsed": 20
     },
     {
-      "url": "https://bestcf.pages.dev/vps789/top100.txt",
+      "url": "https://api.hostmonit.com/get_optimization_ip",
       "ok": true,
-      "parsed": 100
+      "parsed": 15
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpApi",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://api.hostmonit.com/get_optimization_ip",
+      "ok": true,
+      "parsed": 15
+    },
+    {
+      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6",
+      "ok": true,
+      "parsed": 20
     },
     {
       "url": "https://api.soso.sryze.cc/AutoSubFBot.txt",
@@ -66,214 +98,265 @@
   ],
   "top_best": [
     {
-      "endpoint": "104.18.35.162:443",
+      "endpoint": "104.18.44.25:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 68.7,
-      "speed_mbps": 124.13,
-      "score": 591.57
+      "ttfb_ms": 277.2,
+      "jitter_ms": 3.3,
+      "speed_mbps": 6.52,
+      "score": 313.28
     },
     {
-      "endpoint": "104.18.44.203:443",
+      "endpoint": "104.18.35.5:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 69.5,
-      "speed_mbps": 122.96,
-      "score": 591.14
+      "ttfb_ms": 288.8,
+      "jitter_ms": 7.8,
+      "speed_mbps": 5.27,
+      "score": 303.63
     },
     {
-      "endpoint": "172.64.148.111:443",
+      "endpoint": "172.64.150.129:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 70.2,
-      "speed_mbps": 123.24,
-      "score": 590.86
+      "ttfb_ms": 309.8,
+      "jitter_ms": 20.9,
+      "speed_mbps": 8.01,
+      "score": 300.18
     },
     {
-      "endpoint": "104.18.45.175:443",
+      "endpoint": "104.18.43.6:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 70.2,
-      "speed_mbps": 110.46,
-      "score": 590.72
+      "ttfb_ms": 296.6,
+      "jitter_ms": 16.0,
+      "speed_mbps": 5.55,
+      "score": 299.14
     },
     {
-      "endpoint": "172.64.144.232:443",
+      "endpoint": "172.64.158.77:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 69.9,
-      "speed_mbps": 126.6,
-      "score": 590.65
+      "ttfb_ms": 320.3,
+      "jitter_ms": 20.6,
+      "speed_mbps": 7.62,
+      "score": 298.29
     },
     {
-      "endpoint": "172.64.159.91:443",
+      "endpoint": "172.64.157.39:443",
       "type": "cf",
-      "colo": "SEA",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 69.1,
-      "speed_mbps": 93.33,
-      "score": 579.56
-    },
-    {
-      "endpoint": "104.18.35.197:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 69.2,
-      "speed_mbps": 122.15,
-      "score": 577.4
-    },
-    {
-      "endpoint": "104.19.151.22:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 71.8,
-      "speed_mbps": 116.13,
-      "score": 577.26
-    },
-    {
-      "endpoint": "172.64.147.26:443",
-      "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 72.8,
-      "speed_mbps": 75.38,
-      "score": 571.55
+      "ttfb_ms": 321.5,
+      "jitter_ms": 27.1,
+      "speed_mbps": 7.44,
+      "score": 293.69
     },
     {
-      "endpoint": "172.64.152.122:443",
+      "endpoint": "104.18.37.241:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 314.1,
+      "jitter_ms": 29.6,
+      "speed_mbps": 6.39,
+      "score": 290.22
+    },
+    {
+      "endpoint": "104.18.40.155:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 314.5,
+      "jitter_ms": 39.8,
+      "speed_mbps": 7.58,
+      "score": 289.8
+    },
+    {
+      "endpoint": "172.64.152.70:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 109.4,
-      "speed_mbps": 131.47,
-      "score": 567.39
+      "ttfb_ms": 296.3,
+      "jitter_ms": 13.7,
+      "speed_mbps": 7.7,
+      "score": 289.11
     },
     {
-      "endpoint": "172.64.158.200:443",
+      "endpoint": "104.18.45.165:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 317.1,
+      "jitter_ms": 39.8,
+      "speed_mbps": 7.21,
+      "score": 288.65
+    },
+    {
+      "endpoint": "172.64.157.212:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 112.5,
-      "speed_mbps": 112.96,
-      "score": 566.61
+      "ttfb_ms": 306.2,
+      "jitter_ms": 13.2,
+      "speed_mbps": 7.67,
+      "score": 288.47
     },
     {
-      "endpoint": "172.64.147.70:443",
+      "endpoint": "172.64.156.130:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 111.7,
-      "speed_mbps": 119.94,
-      "score": 566.54
+      "ttfb_ms": 285.3,
+      "jitter_ms": 12.8,
+      "speed_mbps": 7.9,
+      "score": 287.17
     },
     {
-      "endpoint": "104.18.39.89:443",
+      "endpoint": "172.64.156.112:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "cmcc",
+        "ct"
+      ],
+      "ttfb_ms": 297.5,
+      "jitter_ms": 2.5,
+      "speed_mbps": 7.25,
+      "score": 285.3
+    },
+    {
+      "endpoint": "172.64.154.211:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 111.9,
-      "speed_mbps": 121.22,
-      "score": 565.53
+      "ttfb_ms": 294.6,
+      "jitter_ms": 11.5,
+      "speed_mbps": 7.96,
+      "score": 284.41
     },
     {
-      "endpoint": "172.64.144.90:443",
+      "endpoint": "104.18.42.39:443",
       "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
-        "cmcc"
+        "ct"
       ],
-      "ttfb_ms": 111.2,
-      "speed_mbps": 119.82,
-      "score": 565.16
+      "ttfb_ms": 292.5,
+      "jitter_ms": 10.8,
+      "speed_mbps": 7.66,
+      "score": 280.4
     },
     {
-      "endpoint": "104.18.47.229:443",
+      "endpoint": "104.18.33.102:443",
       "type": "cf",
-      "colo": "SEA",
-      "isp": [],
-      "ttfb_ms": 107.2,
-      "speed_mbps": 123.03,
-      "score": 542.91
-    },
-    {
-      "endpoint": "172.64.156.198:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [],
-      "ttfb_ms": 108.2,
-      "speed_mbps": 126.32,
-      "score": 542.44
-    },
-    {
-      "endpoint": "104.18.33.180:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [],
-      "ttfb_ms": 110.0,
-      "speed_mbps": 124.91,
-      "score": 542.32
-    },
-    {
-      "endpoint": "104.18.40.112:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [],
-      "ttfb_ms": 108.7,
-      "speed_mbps": 111.99,
-      "score": 542.04
-    },
-    {
-      "endpoint": "172.64.153.175:443",
-      "type": "cf",
-      "colo": "SEA",
-      "isp": [],
-      "ttfb_ms": 109.8,
-      "speed_mbps": 119.2,
-      "score": 542.02
-    },
-    {
-      "endpoint": "104.17.148.28:443",
-      "type": "cf",
-      "colo": "SEA",
+      "country": "SG",
+      "colo": "SIN",
       "isp": [
-        "cu"
+        "ct"
       ],
-      "ttfb_ms": 69.0,
-      "speed_mbps": 131.76,
-      "score": 541.77
+      "ttfb_ms": 311.4,
+      "jitter_ms": 12.3,
+      "speed_mbps": 8.27,
+      "score": 279.45
+    },
+    {
+      "endpoint": "104.18.39.11:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 342.0,
+      "jitter_ms": 45.0,
+      "speed_mbps": 7.3,
+      "score": 279.34
+    },
+    {
+      "endpoint": "172.64.146.21:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 304.3,
+      "jitter_ms": 9.9,
+      "speed_mbps": 8.08,
+      "score": 279.14
+    },
+    {
+      "endpoint": "104.18.43.202:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 288.6,
+      "jitter_ms": 17.6,
+      "speed_mbps": 7.56,
+      "score": 278.44
+    },
+    {
+      "endpoint": "172.64.147.110:443",
+      "type": "cf",
+      "country": "SG",
+      "colo": "SIN",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 307.8,
+      "jitter_ms": 6.5,
+      "speed_mbps": 7.25,
+      "score": 277.86
     }
   ]
 }

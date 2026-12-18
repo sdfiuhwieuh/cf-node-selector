@@ -1,34 +1,36 @@
 # cf-node-selector
 
-自动拉取、清洗、去重并对多个 Cloudflare 优选 IP / 优选域名 / 反代 ProxyIP 源执行两阶段真实 TLS 验活与下载测速，按 **B2（实测吞吐 + 亚太机房权重 + 上游三网参考）** 算法筛选低延迟高速节点。
+自动拉取、清洗、去重并对一手 JSON API 与多个聚合源中的 Cloudflare IP / 优选域名 / 非 CF 反代 ProxyIP 执行**严格三轮反代验真（含抖动采样）**与**单并发 `curl --http2` 下载测速**，按 **B2（实测吞吐 + 亚太机房权重 + 抖动惩罚 + 上游三网参考）** 算法筛选低延迟高速节点。
 
 ## 输出文件
 
-运行后会在 `out/` 生成 4 个文件（可直接通过 GitHub Raw 地址喂给 `edgetunnel` 的 `ADDAPI` / `PROXYIP`）：
+运行后会在 `out/` 生成以下清单（可直接通过 GitHub Raw 地址喂给 `edgetunnel` 的 `ADDAPI` / `PROXYIP` 或 Mihomo/Sing-box）：
 
+- `out/top20.txt`：全量精选 Top 20（极简高频）
 - `out/best.txt`：全量精选 Top 50（CF + 反代混合）
 - `out/cf.txt`：纯 Cloudflare 官方 / 优选域名解析节点 Top 50
 - `out/proxyip.txt`：非 CF ASN 反代 IP（支持 `8443` / `40867` 等自定义端口，可直接作为 `PROXYIP`）
-- `out/report.json`：来源状态与 Top 20 详细实测数据
+- `out/ipv6.txt`：IPv6 优选节点（在支持 IPv6 的 Runner/本机环境自动产出）
+- `out/report.json`：来源状态与 Top 20 详细实测数据（含国家代码、平均延迟、抖动与速率）
 
-## 筛选原理
+## 借鉴与核心机制
 
-1. **清洗去重**：过滤广告占位行与 `\u200b` 零宽字符，提取来源的三网标识与历史测速参考，按 `host:port` 去重。
-2. **国内 DoH 展开**：通过阿里 DoH (`dns.alidns.com`) 配合运营商 EDNS 展开域名，避免海外 Runner DNS 偏差。
-3. **Stage 1（高并发验活）**：发起 TCP + TLS (`SNI=speed.cloudflare.com`) 并请求 `/cdn-cgi/trace`，校验 HTTP 200 且提取真实 `colo` 机房。
-4. **Stage 2（低并发真测速）**：按比例为 CF 与 ProxyIP 分配压测名额，低并发请求 `/__down` 测算真实吞吐与丢包/卡死剔除。
-5. **B2 综合打分**：实测带宽 + 实测延迟奖惩 + 亚太/美西机房权重 + 上游三网参考加分。
+1. **一手 API + 聚合源直连**：支持 `vps789` / `wetest` / `hostmonit`（含 `post|URL|JSON`）一手 JSON API 与纯文本源，剔除广告占位行与 `\u200b` 零宽字符。
+2. **国内 DoH 展开**：通过阿里 DoH (`dns.alidns.com`) 配合运营商 EDNS 展开域名，减少海外 Runner DNS 偏差。
+3. **严格反代验真 + 3 轮抖动采集**：Stage 1 校验 `Server: cloudflare`、`CF-RAY`、`visit_scheme=https`、`tls!=off`、`kex!=none`、`uag` 一致性且 `trace.ip != 本机公网 IP`，对存活节点连续采 3 轮计算平均 TTFB 与抖动标准差 `±jitter`。
+4. **单并发真实带宽测速**：Stage 2 默认 `dl-workers=1`，优先调用 `curl --http2 --resolve --noproxy *`（自动降级回 Python TLS socket），避免并发抢占带宽，并为 ProxyIP 保留独立压测配额。
+5. **标准国家代码映射**：将 `colo`（如 `HKG` / `NRT` / `SIN` / `SJC`）映射为 `HK` / `JP` / `SG` / `US` 两位代码并保留原机房码，兼顾客户端区域 `url-test` 分组与 `edgetunnel` 质量分解析。
 
 ## 本地运行与测试
 
-纯 Python 3.11+ 标准库实现，无需安装第三方包：
+纯 Python 3.11+ 标准库实现（零第三方 Python 依赖）：
 
 ```bash
 python -m unittest discover -s tests -v
 python select_nodes.py --mode b2 --top 50
 ```
 
-如在本地电脑或国内/亚太服务器运行并完全以当前网络延迟与速度为准，可切到 `local` 模式：
+在本地电脑或亚太/国内探针机上按本机真实延迟与带宽排序时，可切到 `local` 模式：
 
 ```bash
 python select_nodes.py --mode local --top 50

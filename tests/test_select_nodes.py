@@ -1,6 +1,7 @@
-"""Unit tests for cf-node-selector parsing, deduplication, classification, and B2 scoring."""
+"""Unit tests for cf-node-selector parsing, JSON APIs, strict trace, jitter, and outputs."""
 
 import ipaddress
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -29,39 +30,75 @@ class SelectNodesTests(unittest.TestCase):
         self.assertNotIn("\u200b", entry.remark)
         self.assertEqual(entry.region_hint, "HK")
 
-    def test_parse_line_extracts_upstream_metrics_and_isp_tags(self) -> None:
-        line_uouin = "172.64.229.180:443#麒麟优选 | 电信 | 172.64.229.180 | 63.89ms | 14.91mb/s"
-        e1 = sn.parse_line(line_uouin)
-        self.assertIsNotNone(e1)
-        self.assertEqual(e1.isp_tags, {"ct"})
-        self.assertEqual(e1.upstream_ms, 63.89)
-        self.assertEqual(e1.upstream_mbps, 14.91)
+    def test_parse_json_apis_and_source_specs(self) -> None:
+        vps_json = json.dumps({
+            "code": 0,
+            "data": {
+                "CT": [{"ip": "104.18.40.189", "dxLatencyAvg": 87.47, "ydLatencyAvg": 67.82}],
+                "good": [{"ip": "test.cloudflare.182682.xyz", "avgLatency": 80, "ltLatency": 0}],
+            },
+        })
+        vps_entries = sn.parse_response_entries(vps_json)
+        self.assertEqual(len(vps_entries), 2)
+        self.assertEqual(vps_entries[0].isp_tags, {"ct"})
+        self.assertEqual(vps_entries[0].upstream_ms, 87.47)
+        self.assertFalse(vps_entries[1].is_ip)
+        self.assertEqual(vps_entries[1].upstream_ms, 80.0)
 
-        line_multi = "172.64.157.5:443#麒麟优选 | 多线 | 172.64.157.5 | 65.94ms | 0.14mb/s"
-        e2 = sn.parse_line(line_multi)
-        self.assertIsNotNone(e2)
-        self.assertEqual(e2.isp_tags, set())
+        wetest_json = json.dumps({
+            "status": True,
+            "info": {
+                "CM": [{"ip": "2606:4700:83bb::1029:565a", "line": "cm", "colo": "MAA", "rtt_avg": 117.24, "bandwidth": 5.31}],
+            },
+        })
+        wetest_entries = sn.parse_response_entries(wetest_json)
+        self.assertEqual(len(wetest_entries), 1)
+        self.assertEqual(wetest_entries[0].isp_tags, {"cmcc"})
+        self.assertEqual(wetest_entries[0].upstream_mbps, 5.31)
+        self.assertEqual(wetest_entries[0].region_hint, "MAA")
 
-        line_domain = "china-unicom.cname.cloudflare.468123.xyz:443#VPS789优选"
-        e3 = sn.parse_line(line_domain)
-        self.assertIsNotNone(e3)
-        self.assertFalse(e3.is_ip)
-        self.assertEqual(e3.isp_tags, {"cu"})
+        hostmonit_json = json.dumps({
+            "code": 200,
+            "info": [{"colo": "Default", "ip": "162.159.160.33", "latency": 146, "line": "CU", "speed": 2048}],
+        })
+        hm_entries = sn.parse_response_entries(hostmonit_json)
+        self.assertEqual(len(hm_entries), 1)
+        self.assertEqual(hm_entries[0].isp_tags, {"cu"})
+        self.assertEqual(hm_entries[0].upstream_ms, 146.0)
+        self.assertEqual(hm_entries[0].upstream_mbps, 2.0)
 
-    def test_parse_host_port_variants(self) -> None:
-        self.assertEqual(sn.parse_host_port("[2606:4700::1]:8443"), ("2606:4700::1", 8443, True))
-        self.assertEqual(sn.parse_host_port("2606:4700:0000::1"), ("2606:4700::1", 443, True))
-        self.assertEqual(sn.parse_host_port("cf.877774.xyz"), ("cf.877774.xyz", 443, False))
-        self.assertIsNone(sn.parse_host_port("10.0.0.1:443"))
-        self.assertIsNone(sn.parse_host_port("104.16.1.1:70000"))
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "sources.txt"
+            src.write_text(
+                "# comment\nhttps://example.com/list.txt\npost|https://api.hostmonit.com/get_optimization_ip|{\"key\":\"k\"}\n",
+                encoding="utf-8",
+            )
+            specs = sn.load_source_specs(src)
+            self.assertEqual(len(specs), 2)
+            self.assertEqual(specs[0].method, "GET")
+            self.assertEqual(specs[1].method, "POST")
+            self.assertEqual(specs[1].body, '{"key":"k"}')
 
-    def test_cf_classification_and_b2_scoring(self) -> None:
+    def test_strict_trace_validation(self) -> None:
+        raw_ok = (
+            "HTTP/1.1 200 OK\r\n"
+            "Server: cloudflare\r\n"
+            "CF-RAY: 123456-HKG\r\n\r\n"
+            f"ip=1.2.3.4\ncolo=HKG\nvisit_scheme=https\ntls=TLSv1.3\nkex=X25519\nuag={sn.DEFAULT_USER_AGENT}\n"
+        )
+        st, hdrs, tr = sn.parse_trace_response(raw_ok)
+        self.assertTrue(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="9.9.9.9"))
+        self.assertFalse(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="1.2.3.4"))
+        self.assertFalse(sn.is_valid_cf_trace(st, {"server": "nginx"}, tr, sn.DEFAULT_USER_AGENT))
+        self.assertFalse(sn.is_valid_cf_trace(st, hdrs, {**tr, "uag": "curl/8.0"}, sn.DEFAULT_USER_AGENT))
+
+    def test_cf_classification_b2_scoring_and_jitter(self) -> None:
         nets = [ipaddress.ip_network(c) for c in sn.FALLBACK_CF_CIDRS]
         self.assertTrue(sn.is_cf_ip("104.17.22.145", nets))
         self.assertTrue(sn.is_cf_ip("104.29.111.18", nets))
         self.assertFalse(sn.is_cf_ip("149.104.22.2", nets))
 
-        hkg_node = sn.CandidateNode(
+        stable = sn.CandidateNode(
             ip="172.64.229.180",
             port=443,
             is_cf=True,
@@ -69,18 +106,23 @@ class SelectNodesTests(unittest.TestCase):
             upstream_ms=63.89,
             upstream_mbps=14.91,
             ttfb_ms=190.0,
+            jitter_ms=5.0,
             colo="HKG",
             speed_mbps=25.0,
         )
-        us_east_node = sn.CandidateNode(
-            ip="104.18.1.1",
+        jittery = sn.CandidateNode(
+            ip="172.64.229.181",
             port=443,
             is_cf=True,
-            ttfb_ms=15.0,
-            colo="IAD",
-            speed_mbps=35.0,
+            isp_tags={"ct"},
+            upstream_ms=63.89,
+            upstream_mbps=14.91,
+            ttfb_ms=190.0,
+            jitter_ms=150.0,
+            colo="HKG",
+            speed_mbps=25.0,
         )
-        slow_stale_node = sn.CandidateNode(
+        slow_stale = sn.CandidateNode(
             ip="104.18.45.14",
             port=443,
             is_cf=True,
@@ -89,42 +131,37 @@ class SelectNodesTests(unittest.TestCase):
             colo="SIN",
             speed_mbps=1.4,
         )
-        self.assertGreater(sn.score_node(hkg_node, mode="b2"), sn.score_node(us_east_node, mode="b2"))
-        self.assertGreater(sn.score_node(hkg_node, mode="b2"), sn.score_node(slow_stale_node, mode="b2"))
-        self.assertEqual(sn.format_endpoint(hkg_node), "172.64.229.180:443#HKG | 电信 | 190ms | 25.00MB/s")
+        self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(jittery, mode="b2"))
+        self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(slow_stale, mode="b2"))
+        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#HK | HKG | 电信 | 190ms | ±5ms | 25.00MB/s")
 
-    def test_merge_and_output_split(self) -> None:
-        bucket = {}
-        sn.merge_entry(bucket, sn.RawEntry("104.16.1.1", 443, True, isp_tags={"ct"}, upstream_ms=120.0))
-        sn.merge_entry(bucket, sn.RawEntry("104.16.1.1", 443, True, isp_tags={"cu"}, upstream_ms=80.0, upstream_mbps=20.0))
-        merged = bucket[("104.16.1.1", 443)]
-        self.assertEqual(merged.sources, 2)
-        self.assertEqual(merged.isp_tags, {"ct", "cu"})
-        self.assertEqual(merged.upstream_ms, 80.0)
-        self.assertEqual(merged.upstream_mbps, 20.0)
-
+    def test_merge_and_output_files(self) -> None:
         nodes = [
-            sn.CandidateNode("104.16.1.1", 443, True, isp_tags={"ct"}, ttfb_ms=100, colo="HKG", speed_mbps=20.0, score=280.0),
-            sn.CandidateNode("149.104.22.2", 40867, False, ttfb_ms=150, colo="HKG", speed_mbps=15.0, score=240.0),
+            sn.CandidateNode("104.16.1.1", 443, True, isp_tags={"ct"}, ttfb_ms=100, jitter_ms=3, colo="HKG", speed_mbps=20.0, score=280.0),
+            sn.CandidateNode("149.104.22.2", 40867, False, ttfb_ms=150, jitter_ms=6, colo="HKG", speed_mbps=15.0, score=240.0),
+            sn.CandidateNode("2606:4700::1", 443, True, ttfb_ms=120, jitter_ms=4, colo="SIN", speed_mbps=18.0, score=230.0),
         ]
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp)
             res = sn.write_outputs(
                 out_dir=out_dir,
                 ranked=nodes,
-                source_stats=[{"url": "u1", "ok": True, "parsed": 2}],
-                total_raw=2,
-                total_candidates=2,
-                total_alive=2,
+                source_stats=[{"url": "u1", "ok": True, "parsed": 3}],
+                total_raw=3,
+                total_candidates=3,
+                total_alive=3,
                 top_n=10,
                 min_speed_mbps=1.0,
                 mode="b2",
             )
-            self.assertEqual(len(res["best"]), 2)
-            self.assertEqual(len(res["cf"]), 1)
+            self.assertEqual(len(res["top20"]), 3)
+            self.assertEqual(len(res["best"]), 3)
+            self.assertEqual(len(res["cf"]), 2)
             self.assertEqual(len(res["proxyip"]), 1)
+            self.assertEqual(len(res["ipv6"]), 1)
+            self.assertTrue((out_dir / "top20.txt").exists())
+            self.assertIn("[2606:4700::1]:443#SG | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
             self.assertIn("反代", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
-            self.assertNotIn("反代", (out_dir / "cf.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,13 @@
-# 每行一个优选源 URL（支持 # 开头的注释行）
+# 每行一个优选源（支持普通文本 URL、GET JSON API，或 `post|URL|JSONBody`）
+# --- 一手 JSON API 源 ---
+https://vps789.com/openApi/cfIpApi
+https://vps789.com/openApi/cfIpTop20
+https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4
+https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6
+post|https://api.hostmonit.com/get_optimization_ip|{"key":"iDetkOys"}
+post|https://api.hostmonit.com/get_optimization_ip|{"key":"iDetkOys","type":"v6"}
+
+# --- 聚合文本与反代源 ---
 https://bestcf.pages.dev/domain/all.txt
 https://bestcf.pages.dev/vps789/top100.txt
 https://bestcf.pages.dev/domain/ygkkk/all.txt

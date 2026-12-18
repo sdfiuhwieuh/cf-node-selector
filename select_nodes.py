@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch, clean, expand, probe, speedtest, and rank Cloudflare & reverse-proxy nodes."""
+"""Fetch, clean, expand, strictly verify, speedtest, and rank Cloudflare & ProxyIP nodes."""
 
 from __future__ import annotations
 
@@ -9,22 +9,26 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import ipaddress
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import ssl
+import subprocess
 import time
 import urllib.parse
 import urllib.request
 
 DEFAULT_PROBE_HOST = "speed.cloudflare.com"
+DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; cf-node-selector/2.0)"
 DEFAULT_TIMEOUT = 3.5
+
 ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
 BANNER_RE = re.compile(r"(BestCF\.pages\.dev|分享免费优选网|优选网BestCF)", re.IGNORECASE)
 DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$")
 MS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*ms\b", re.IGNORECASE)
 MBPS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:mb/s|mbps)\b", re.IGNORECASE)
-COLO_RE = re.compile(r"^colo=([A-Z0-9]{3,6})$", re.MULTILINE)
 HINT_REGION_RE = re.compile(r"\b(HKG|MFM|TPE|KHH|NRT|KIX|ICN|SIN|SJC|LAX|SEA|HK|TW|JP|KR|SG|US|DE|NL|UK|FRA|LHR)\b", re.IGNORECASE)
 
 FALLBACK_CF_CIDRS = (
@@ -41,7 +45,7 @@ FALLBACK_CF_CIDRS = (
     "162.158.0.0/15",
     "104.16.0.0/13",
     "104.24.0.0/14",
-    "104.28.0.0/14",  # Cloudflare WARP / Zero Trust block seen in public CF lists
+    "104.28.0.0/14",
     "172.64.0.0/13",
     "131.0.72.0/22",
     "2400:cb00::/32",
@@ -53,16 +57,36 @@ FALLBACK_CF_CIDRS = (
     "2c0f:f248::/32",
 )
 
-APAC_TIER1_COLOS = frozenset({"HKG", "MFM", "TPE", "KHH", "NRT", "KIX", "ICN", "SIN"})
-US_WEST_COLOS = frozenset({"SJC", "LAX", "SEA", "PAO"})
-APAC_OTHER_COLOS = frozenset({"SYD", "MEL", "KUL", "BKK", "MNL", "CGK", "DEL", "BOM"})
-
-ISP_ECS = {
-    "ct": "113.108.0.0/16",
-    "cu": "221.13.0.0/16",
-    "cmcc": "221.179.0.0/16",
+COLO_TO_COUNTRY = {
+    "HKG": "HK", "MFM": "MO", "TPE": "TW", "KHH": "TW",
+    "NRT": "JP", "KIX": "JP", "FUK": "JP", "OKA": "JP",
+    "ICN": "KR", "PUS": "KR", "SIN": "SG",
+    "SJC": "US", "LAX": "US", "SEA": "US", "PAO": "US", "SFO": "US",
+    "ORD": "US", "IAD": "US", "EWR": "US", "JFK": "US", "DFW": "US",
+    "ATL": "US", "MIA": "US", "DEN": "US", "BOS": "US", "PHX": "US",
+    "YYZ": "CA", "YVR": "CA", "YUL": "CA",
+    "LHR": "GB", "MAN": "GB", "FRA": "DE", "DUS": "DE", "MUC": "DE",
+    "AMS": "NL", "CDG": "FR", "MRS": "FR", "ZRH": "CH", "MXP": "IT",
+    "MAD": "ES", "WAW": "PL", "ARN": "SE", "HEL": "FI", "OSL": "NO",
+    "SYD": "AU", "MEL": "AU", "BNE": "AU", "AKL": "NZ",
+    "KUL": "MY", "BKK": "TH", "MNL": "PH", "CGK": "ID", "SGN": "VN", "HAN": "VN",
+    "DEL": "IN", "BOM": "IN", "MAA": "IN", "BLR": "IN", "DXB": "AE",
 }
+
+APAC_TIER1_COLOS = frozenset({"HKG", "MFM", "TPE", "KHH", "NRT", "KIX", "ICN", "SIN"})
+US_WEST_COLOS = frozenset({"SJC", "LAX", "SEA", "PAO", "SFO"})
+APAC_OTHER_COLOS = frozenset({"SYD", "MEL", "KUL", "BKK", "MNL", "CGK", "DEL", "BOM", "MAA", "SGN", "HAN"})
+
+ISP_ECS = {"ct": "113.108.0.0/16", "cu": "221.13.0.0/16", "cmcc": "221.179.0.0/16"}
 ISP_LABELS = {"ct": "电信", "cu": "联通", "cmcc": "移动"}
+ISP_CODE_ALIASES = {"ct": "ct", "dx": "ct", "cu": "cu", "lt": "cu", "cm": "cmcc", "cmcc": "cmcc", "yd": "cmcc"}
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    url: str
+    method: str = "GET"
+    body: str | None = None
 
 
 @dataclass
@@ -91,6 +115,7 @@ class CandidateNode:
     tcp_ms: float = 0.0
     tls_ms: float = 0.0
     ttfb_ms: float = 0.0
+    jitter_ms: float = 0.0
     colo: str = ""
     speed_mbps: float = 0.0
     dl_bytes: int = 0
@@ -173,6 +198,34 @@ def parse_host_port(addr: str, default_port: int = 443) -> tuple[str, int, bool]
         return None
 
 
+def build_raw_entry(
+    addr: str,
+    remark: str = "",
+    isp_tags: set[str] | None = None,
+    upstream_ms: float | None = None,
+    upstream_mbps: float | None = None,
+    region_hint: str = "",
+) -> RawEntry | None:
+    """Validate and construct a RawEntry from host/ip fields."""
+    parsed = parse_host_port(addr)
+    if not parsed:
+        return None
+    host, port, is_ip = parsed
+    tags = set(isp_tags or set())
+    if not tags:
+        tags = extract_isp_tags(remark, "" if is_ip else host)
+    return RawEntry(
+        host=host,
+        port=port,
+        is_ip=is_ip,
+        remark=clean_text(remark),
+        isp_tags=tags,
+        upstream_ms=upstream_ms,
+        upstream_mbps=upstream_mbps,
+        region_hint=region_hint.upper() if region_hint else "",
+    )
+
+
 def parse_line(line: str) -> RawEntry | None:
     """Parse and sanitize a single `host:port#remark` line; return None if ad/invalid."""
     cleaned = clean_text(line)
@@ -184,41 +237,141 @@ def parse_line(line: str) -> RawEntry | None:
     if BANNER_RE.search(remark):
         return None
 
-    parsed = parse_host_port(addr_part)
-    if not parsed:
-        return None
-    host, port, is_ip = parsed
-
     ms_match = MS_RE.search(remark)
     mb_match = MBPS_RE.search(remark)
     hint_match = HINT_REGION_RE.search(remark)
-
-    return RawEntry(
-        host=host,
-        port=port,
-        is_ip=is_ip,
+    return build_raw_entry(
+        addr=addr_part,
         remark=remark,
-        isp_tags=extract_isp_tags(remark, "" if is_ip else host),
         upstream_ms=float(ms_match.group(1)) if ms_match else None,
         upstream_mbps=float(mb_match.group(1)) if mb_match else None,
-        region_hint=hint_match.group(1).upper() if hint_match else "",
+        region_hint=hint_match.group(1) if hint_match else "",
     )
 
 
-def load_source_urls(path: Path) -> list[str]:
-    """Read upstream URL list from a text file, ignoring comments and blank lines."""
-    urls: list[str] = []
+def _positive_float(value: object) -> float | None:
+    try:
+        num = float(value)
+        return num if num > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _map_isp_code(code: str) -> set[str]:
+    mapped = ISP_CODE_ALIASES.get(code.strip().lower(), "")
+    return {mapped} if mapped else set()
+
+
+def _parse_json_item(item: dict, default_isp: set[str]) -> RawEntry | None:
+    host = str(item.get("ip") or item.get("address") or item.get("host") or "").strip()
+    if not host:
+        return None
+    port = item.get("port")
+    addr = f"[{host}]:{port}" if (port and ":" in host and not host.startswith("[")) else (f"{host}:{port}" if port else host)
+
+    tags = set(default_isp) or _map_isp_code(str(item.get("line") or ""))
+    if not tags:
+        tags = extract_isp_tags(str(item.get("line_name") or ""))
+
+    latency = None
+    if tags == {"ct"}:
+        latency = _positive_float(item.get("dxLatencyAvg"))
+    elif tags == {"cu"}:
+        latency = _positive_float(item.get("ltLatencyAvg"))
+    elif tags == {"cmcc"}:
+        latency = _positive_float(item.get("ydLatencyAvg"))
+    if latency is None:
+        for key in ("rtt_avg", "latency", "avgLatency", "dxLatency", "ydLatency", "ltLatency"):
+            latency = _positive_float(item.get(key))
+            if latency is not None:
+                break
+
+    mbps = _positive_float(item.get("bandwidth"))
+    if mbps is None:
+        raw_speed = _positive_float(item.get("speed"))
+        if raw_speed is not None:
+            mbps = round(raw_speed / 1024.0, 2)
+
+    colo = str(item.get("colo") or "").strip()
+    if colo.lower() in ("default", "none", "unknown"):
+        colo = ""
+    return build_raw_entry(addr=addr, isp_tags=tags, upstream_ms=latency, upstream_mbps=mbps, region_hint=colo)
+
+
+def parse_json_entries(text: str) -> list[RawEntry]:
+    """Parse vps789, wetest, hostmonit, and generic JSON node payloads."""
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+
+    entries: list[RawEntry] = []
+    if isinstance(payload, list):
+        buckets: list[tuple[set[str], list]] = [(set(), payload)]
+    elif isinstance(payload, dict):
+        buckets = []
+        container = payload.get("data") if "data" in payload else payload.get("info")
+        if isinstance(container, dict):
+            for key, val in container.items():
+                if isinstance(val, list):
+                    buckets.append((_map_isp_code(str(key)), val))
+        elif isinstance(container, list):
+            buckets.append((set(), container))
+        else:
+            for key in ("ips", "list", "nodes"):
+                if isinstance(payload.get(key), list):
+                    buckets.append((set(), payload[key]))
+                    break
+    else:
+        return []
+
+    for default_isp, items in buckets:
+        for item in items:
+            if isinstance(item, str):
+                entry = parse_line(item)
+            elif isinstance(item, dict):
+                entry = _parse_json_item(item, default_isp)
+            else:
+                entry = None
+            if entry:
+                entries.append(entry)
+    return entries
+
+
+def parse_response_entries(text: str) -> list[RawEntry]:
+    """Parse either JSON API responses or plain-text node lists."""
+    stripped = text.lstrip()
+    if stripped.startswith(("{", "[")):
+        parsed = parse_json_entries(stripped)
+        if parsed:
+            return parsed
+    return [entry for line in text.splitlines() if (entry := parse_line(line)) is not None]
+
+
+def load_source_specs(path: Path) -> list[SourceSpec]:
+    """Read source definitions (`url` or `post|url|json_body`) from sources.txt."""
+    specs: list[SourceSpec] = []
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = clean_text(raw)
         if not line or line.startswith("#"):
             continue
-        urls.append(line.split("#", 1)[0].strip())
-    return urls
+        if line.lower().startswith("post|"):
+            parts = line.split("|", 2)
+            if len(parts) == 3 and parts[1].strip():
+                specs.append(SourceSpec(url=parts[1].strip(), method="POST", body=parts[2].strip()))
+        else:
+            specs.append(SourceSpec(url=line.split("#", 1)[0].strip(), method="GET"))
+    return specs
 
 
-def fetch_url_text(url: str, timeout: float = 15.0) -> str:
-    """Fetch UTF-8 text from an HTTP/HTTPS URL."""
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; cf-node-selector/1.0)"})
+def fetch_source_text(spec: SourceSpec, timeout: float = 15.0) -> str:
+    """Fetch UTF-8 response text via GET or POST JSON."""
+    headers = {"User-Agent": DEFAULT_USER_AGENT}
+    data: bytes | None = None
+    if spec.method == "POST":
+        headers["Content-Type"] = "application/json"
+        data = (spec.body or "{}").encode("utf-8")
+    req = urllib.request.Request(spec.url, data=data, headers=headers, method=spec.method)
     ctx = ssl.create_default_context()
     with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
         if resp.status < 200 or resp.status >= 300:
@@ -226,36 +379,8 @@ def fetch_url_text(url: str, timeout: float = 15.0) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
-def fetch_and_merge_sources(urls: list[str], timeout: float = 15.0) -> tuple[list[RawEntry], list[dict]]:
-    """Fetch all upstream URLs concurrently, parse entries, and deduplicate by host:port."""
-    merged: dict[tuple[str, int], RawEntry] = {}
-    source_stats: list[dict] = []
-
-    pool = ThreadPoolExecutor(max_workers=min(10, max(1, len(urls))))
-    try:
-        future_map = {pool.submit(fetch_url_text, u, timeout): u for u in urls}
-        for fut in as_completed(future_map):
-            url = future_map[fut]
-            try:
-                text = fut.result()
-                count = 0
-                for raw_line in text.splitlines():
-                    entry = parse_line(raw_line)
-                    if not entry:
-                        continue
-                    count += 1
-                    merge_entry(merged, entry)
-                source_stats.append({"url": url, "ok": True, "parsed": count})
-            except Exception as exc:
-                source_stats.append({"url": url, "ok": False, "error": str(exc)})
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
-
-    return list(merged.values()), source_stats
-
-
 def merge_entry(bucket: dict[tuple[str, int], RawEntry], entry: RawEntry) -> None:
-    """Merge an entry into a host:port keyed dict while retaining best upstream metrics."""
+    """Merge an entry into a (host, port) dict while retaining best upstream metrics."""
     key = (entry.host, entry.port)
     existing = bucket.get(key)
     if existing is None:
@@ -271,12 +396,36 @@ def merge_entry(bucket: dict[tuple[str, int], RawEntry], entry: RawEntry) -> Non
         existing.region_hint = entry.region_hint
 
 
+def fetch_and_merge_sources(specs: list[SourceSpec], timeout: float = 15.0) -> tuple[list[RawEntry], list[dict]]:
+    """Fetch all upstream sources concurrently, parse entries, and deduplicate by (host, port)."""
+    merged: dict[tuple[str, int], RawEntry] = {}
+    source_stats: list[dict] = []
+
+    pool = ThreadPoolExecutor(max_workers=min(10, max(1, len(specs))))
+    try:
+        future_map = {pool.submit(fetch_source_text, s, timeout): s for s in specs}
+        for fut in as_completed(future_map):
+            spec = future_map[fut]
+            try:
+                text = fut.result()
+                entries = parse_response_entries(text)
+                for entry in entries:
+                    merge_entry(merged, entry)
+                source_stats.append({"url": spec.url, "ok": True, "parsed": len(entries)})
+            except Exception as exc:
+                source_stats.append({"url": spec.url, "ok": False, "error": str(exc)})
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+    return list(merged.values()), source_stats
+
+
 def load_cf_networks() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Load official Cloudflare IPv4/IPv6 CIDR blocks with built-in fallback."""
     cidrs: set[str] = set(FALLBACK_CF_CIDRS)
     for url in ("https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6"):
         try:
-            for line in fetch_url_text(url, timeout=6.0).splitlines():
+            for line in fetch_source_text(SourceSpec(url), timeout=6.0).splitlines():
                 line = line.strip()
                 if line and "/" in line:
                     cidrs.add(line)
@@ -305,7 +454,7 @@ def resolve_domain_alidns(domain: str, ecs: str = "", timeout: float = 6.0, max_
     url = f"https://dns.alidns.com/resolve?{urllib.parse.urlencode(params)}"
     ips: list[str] = []
     try:
-        data = json.loads(fetch_url_text(url, timeout=timeout))
+        data = json.loads(fetch_source_text(SourceSpec(url), timeout=timeout))
         for ans in data.get("Answer") or []:
             if ans.get("type") != 1:
                 continue
@@ -357,9 +506,7 @@ def expand_to_candidates(
         domain_cache: dict[tuple[str, str], list[str]] = {}
         tasks: list[tuple[RawEntry, str]] = []
         for entry in domains:
-            ecs = ""
-            if len(entry.isp_tags) == 1:
-                ecs = ISP_ECS.get(next(iter(entry.isp_tags)), "")
+            ecs = ISP_ECS.get(next(iter(entry.isp_tags)), "") if len(entry.isp_tags) == 1 else ""
             tasks.append((entry, ecs))
 
         unique_queries = {(e.host, ecs) for e, ecs in tasks}
@@ -390,21 +537,19 @@ def expand_to_candidates(
                 )
                 merge_entry(merged_raw, expanded)
 
-    candidates: list[CandidateNode] = []
-    for (ip_str, port), raw in merged_raw.items():
-        candidates.append(
-            CandidateNode(
-                ip=ip_str,
-                port=port,
-                is_cf=is_cf_ip(ip_str, cf_networks),
-                isp_tags=set(raw.isp_tags),
-                upstream_ms=raw.upstream_ms,
-                upstream_mbps=raw.upstream_mbps,
-                region_hint=raw.region_hint,
-                sources=raw.sources,
-            )
+    return [
+        CandidateNode(
+            ip=ip_str,
+            port=port,
+            is_cf=is_cf_ip(ip_str, cf_networks),
+            isp_tags=set(raw.isp_tags),
+            upstream_ms=raw.upstream_ms,
+            upstream_mbps=raw.upstream_mbps,
+            region_hint=raw.region_hint,
+            sources=raw.sources,
         )
-    return candidates
+        for (ip_str, port), raw in merged_raw.items()
+    ]
 
 
 def make_unverified_tls_context() -> ssl.SSLContext:
@@ -415,14 +560,87 @@ def make_unverified_tls_context() -> ssl.SSLContext:
     return ctx
 
 
-def probe_trace(node: CandidateNode, probe_host: str = DEFAULT_PROBE_HOST, timeout: float = DEFAULT_TIMEOUT) -> CandidateNode | None:
-    """Verify TCP + TLS + /cdn-cgi/trace HTTP 200 and extract CF colo code."""
+def parse_trace_response(raw_resp: str) -> tuple[int, dict[str, str], dict[str, str]]:
+    """Split raw HTTP response into status_code, lowercase headers, and trace key-value map."""
+    head, sep, body = raw_resp.partition("\r\n\r\n")
+    if not sep:
+        head, _, body = raw_resp.partition("\n\n")
+    head_lines = head.splitlines()
+    if not head_lines:
+        return 0, {}, {}
+    parts = head_lines[0].split()
+    status = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 0
+
+    headers: dict[str, str] = {}
+    for line in head_lines[1:]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            headers[k.strip().lower()] = v.strip()
+
+    trace: dict[str, str] = {}
+    for line in body.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            trace[k.strip()] = v.strip()
+    return status, headers, trace
+
+
+def is_valid_cf_trace(
+    status: int,
+    headers: dict[str, str],
+    trace: dict[str, str],
+    expected_ua: str,
+    self_public_ip: str = "",
+) -> bool:
+    """Verify strict Cloudflare/reverse-proxy authenticity on /cdn-cgi/trace responses."""
+    if status != 200:
+        return False
+    if not headers.get("server", "").lower().startswith("cloudflare"):
+        return False
+    if not headers.get("cf-ray"):
+        return False
+    if not trace.get("colo") or not trace.get("ip"):
+        return False
+    if trace.get("visit_scheme") != "https" or trace.get("tls") == "off" or trace.get("kex") == "none":
+        return False
+    if expected_ua and trace.get("uag") != expected_ua:
+        return False
+    if self_public_ip and trace.get("ip") == self_public_ip:
+        return False
+    return True
+
+
+def fetch_self_public_ip(timeout: float = 4.0) -> str:
+    """Direct (no-proxy) public IP lookup to reject transparent self-loopback proxies."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    ctx = ssl.create_default_context()
+    for host in ("speed.cloudflare.com", "www.cf-ns.com"):
+        try:
+            req = urllib.request.Request(f"https://{host}/cdn-cgi/trace", headers={"User-Agent": DEFAULT_USER_AGENT})
+            with opener.open(req, timeout=timeout) as resp:
+                text = resp.read().decode("utf-8", errors="replace")
+            for line in text.splitlines():
+                if line.startswith("ip="):
+                    return line[3:].strip()
+        except Exception:
+            continue
+    return ""
+
+
+def probe_trace_once(
+    ip: str,
+    port: int,
+    probe_host: str,
+    timeout: float,
+    self_public_ip: str = "",
+) -> tuple[float, float, float, str] | None:
+    """Execute one TCP + TLS + /cdn-cgi/trace check; return (tcp_ms, tls_ms, ttfb_ms, colo) or None."""
     tls_ctx = make_unverified_tls_context()
     ssock: ssl.SSLSocket | None = None
     sock: socket.socket | None = None
     try:
         t0 = time.perf_counter()
-        sock = socket.create_connection((node.ip, node.port), timeout=timeout)
+        sock = socket.create_connection((ip, port), timeout=timeout)
         tcp_ms = (time.perf_counter() - t0) * 1000.0
         sock.settimeout(timeout)
 
@@ -432,7 +650,7 @@ def probe_trace(node: CandidateNode, probe_host: str = DEFAULT_PROBE_HOST, timeo
         req = (
             f"GET /cdn-cgi/trace HTTP/1.1\r\n"
             f"Host: {probe_host}\r\n"
-            f"User-Agent: curl/8.5.0\r\n"
+            f"User-Agent: {DEFAULT_USER_AGENT}\r\n"
             f"Connection: close\r\n\r\n"
         ).encode("ascii")
         ssock.sendall(req)
@@ -446,20 +664,11 @@ def probe_trace(node: CandidateNode, probe_host: str = DEFAULT_PROBE_HOST, timeo
             chunks.append(chunk)
             total += len(chunk)
         ttfb_ms = (time.perf_counter() - t0) * 1000.0
-        resp = b"".join(chunks).decode("utf-8", errors="replace")
 
-        first_line = resp.splitlines()[0] if resp else ""
-        if " 200 " not in first_line:
+        status, headers, trace = parse_trace_response(b"".join(chunks).decode("utf-8", errors="replace"))
+        if not is_valid_cf_trace(status, headers, trace, DEFAULT_USER_AGENT, self_public_ip=self_public_ip):
             return None
-        colo_match = COLO_RE.search(resp)
-        if not colo_match:
-            return None
-
-        node.tcp_ms = tcp_ms
-        node.tls_ms = tls_ms
-        node.ttfb_ms = ttfb_ms
-        node.colo = colo_match.group(1).upper()
-        return node
+        return (tcp_ms, tls_ms, ttfb_ms, trace["colo"].upper())
     except Exception:
         return None
     finally:
@@ -475,13 +684,50 @@ def probe_trace(node: CandidateNode, probe_host: str = DEFAULT_PROBE_HOST, timeo
                 pass
 
 
-def probe_all_alive(candidates: list[CandidateNode], probe_host: str, timeout: float, workers: int) -> list[CandidateNode]:
-    """Run Stage 1 liveness & colo probing concurrently with hard shutdown cleanup."""
+def probe_node_rounds(
+    node: CandidateNode,
+    probe_host: str,
+    timeout: float,
+    rounds: int,
+    self_public_ip: str = "",
+) -> CandidateNode | None:
+    """Verify node across `rounds` trace probes and compute mean TTFB + jitter std dev."""
+    ttfb_samples: list[float] = []
+    tcp_last = 0.0
+    tls_last = 0.0
+    colo = ""
+    for _ in range(max(1, rounds)):
+        res = probe_trace_once(node.ip, node.port, probe_host, timeout, self_public_ip=self_public_ip)
+        if res is None:
+            return None
+        tcp_last, tls_last, ttfb, colo = res
+        ttfb_samples.append(ttfb)
+
+    mean_ttfb = sum(ttfb_samples) / len(ttfb_samples)
+    variance = sum((x - mean_ttfb) ** 2 for x in ttfb_samples) / len(ttfb_samples)
+    node.tcp_ms = tcp_last
+    node.tls_ms = tls_last
+    node.ttfb_ms = mean_ttfb
+    node.jitter_ms = variance ** 0.5
+    node.colo = colo
+    return node
+
+
+def _run_probe_batch(
+    nodes: list[CandidateNode],
+    probe_host: str,
+    timeout: float,
+    workers: int,
+    rounds: int,
+    self_public_ip: str,
+) -> list[CandidateNode]:
     alive: list[CandidateNode] = []
+    if not nodes:
+        return alive
     pool = ThreadPoolExecutor(max_workers=max(1, workers))
     try:
-        futures = [pool.submit(probe_trace, c, probe_host, timeout) for c in candidates]
-        overall_deadline = max(20.0, len(candidates) * timeout / max(1, workers) + 15.0)
+        futures = [pool.submit(probe_node_rounds, n, probe_host, timeout, rounds, self_public_ip) for n in nodes]
+        overall_deadline = max(20.0, len(nodes) * rounds * timeout / max(1, workers) + 15.0)
         for fut in as_completed(futures, timeout=overall_deadline):
             try:
                 res = fut.result()
@@ -496,14 +742,109 @@ def probe_all_alive(candidates: list[CandidateNode], probe_host: str, timeout: f
     return alive
 
 
-def measure_download(
+def probe_all_alive(
+    candidates: list[CandidateNode],
+    probe_host: str,
+    timeout: float,
+    workers: int,
+    rounds: int = 3,
+    self_public_ip: str = "",
+) -> list[CandidateNode]:
+    """Two-step Stage 1: fast 1-round filter across all candidates, then extra rounds on survivors for jitter."""
+    first_pass = _run_probe_batch(candidates, probe_host, timeout, workers, rounds=1, self_public_ip=self_public_ip)
+    if rounds <= 1 or not first_pass:
+        return first_pass
+
+    extra_rounds = rounds - 1
+    first_samples = {id(n): n.ttfb_ms for n in first_pass}
+    verified = _run_probe_batch(first_pass, probe_host, timeout, min(workers, 32), rounds=extra_rounds, self_public_ip=self_public_ip)
+    for node in verified:
+        s1 = first_samples[id(node)]
+        # Combine Stage 1a sample with Stage 1b mean/std accurately for small rounds.
+        total_n = rounds
+        mean_rest = node.ttfb_ms
+        mean_all = (s1 + mean_rest * extra_rounds) / total_n
+        var_rest = node.jitter_ms ** 2
+        sum_sq = (s1 - mean_all) ** 2 + extra_rounds * (var_rest + (mean_rest - mean_all) ** 2)
+        node.ttfb_ms = mean_all
+        node.jitter_ms = (sum_sq / total_n) ** 0.5
+    return verified
+
+
+def detect_curl() -> tuple[str | None, bool]:
+    """Return (curl_path, supports_http2) if curl CLI is available."""
+    curl_bin = shutil.which("curl") or shutil.which("curl.exe")
+    if not curl_bin:
+        return None, False
+    try:
+        out = subprocess.run([curl_bin, "--version"], capture_output=True, text=True, timeout=3)
+        supports_h2 = "HTTP2" in out.stdout or "http2" in out.stdout
+        if supports_h2 and os.name == "nt":
+            # Windows Schannel curl builds sometimes list HTTP2 in Features or reject --http2.
+            chk = subprocess.run([curl_bin, "--http2", "--version"], capture_output=True, text=True, timeout=3)
+            supports_h2 = chk.returncode == 0
+        return curl_bin, supports_h2
+    except Exception:
+        return None, False
+
+
+def measure_download_curl(
+    node: CandidateNode,
+    curl_bin: str,
+    use_http2: bool,
+    probe_host: str,
+    dl_bytes: int,
+    max_dl_sec: float,
+    connect_timeout: float,
+) -> bool:
+    """Measure download throughput using curl --resolve --noproxy *."""
+    resolve_ip = f"[{node.ip}]" if ":" in node.ip else node.ip
+    null_dev = "NUL" if os.name == "nt" else "/dev/null"
+    total_budget = max(2.0, connect_timeout + max_dl_sec)
+    cmd = [
+        curl_bin, "-s", "-k", "-o", null_dev, "--noproxy", "*",
+        "-w", "%{http_code} %{size_download} %{time_starttransfer} %{time_total}",
+        "--resolve", f"{probe_host}:{node.port}:{resolve_ip}",
+        "--connect-timeout", f"{connect_timeout:.1f}",
+        "--max-time", f"{total_budget:.1f}",
+    ]
+    if use_http2:
+        cmd.append("--http2")
+    cmd.append(f"https://{probe_host}:{node.port}/__down?bytes={dl_bytes}")
+
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=total_budget + 2.0)
+        if proc.returncode not in (0, 28):
+            return False
+        parts = proc.stdout.strip().split()
+        if len(parts) < 4:
+            return False
+        http_code = int(parts[0])
+        size_dl = int(float(parts[1]))
+        t_ttfb = float(parts[2])
+        t_total = float(parts[3])
+        if http_code != 200 or size_dl <= 0:
+            return False
+
+        dl_sec = max(0.02, t_total - t_ttfb)
+        if size_dl < 65536 and dl_sec < max_dl_sec * 0.75:
+            return False
+
+        node.dl_bytes = size_dl
+        node.speed_mbps = (size_dl / (1024.0 * 1024.0)) / dl_sec
+        return True
+    except Exception:
+        return False
+
+
+def measure_download_socket(
     node: CandidateNode,
     probe_host: str = DEFAULT_PROBE_HOST,
     dl_bytes: int = 4_000_000,
     max_dl_sec: float = 3.0,
     connect_timeout: float = DEFAULT_TIMEOUT,
 ) -> bool:
-    """Measure real HTTPS download throughput via /__down within a bounded time window."""
+    """Fallback raw TLS socket download speedtest when curl is unavailable."""
     tls_ctx = make_unverified_tls_context()
     ssock: ssl.SSLSocket | None = None
     sock: socket.socket | None = None
@@ -511,12 +852,11 @@ def measure_download(
         sock = socket.create_connection((node.ip, node.port), timeout=connect_timeout)
         sock.settimeout(connect_timeout)
         ssock = tls_ctx.wrap_socket(sock, server_hostname=probe_host)
-        ssock.settimeout(min(2.5, max_dl_sec))
 
         req = (
             f"GET /__down?bytes={dl_bytes} HTTP/1.1\r\n"
             f"Host: {probe_host}\r\n"
-            f"User-Agent: curl/8.5.0\r\n"
+            f"User-Agent: {DEFAULT_USER_AGENT}\r\n"
             f"Connection: close\r\n\r\n"
         ).encode("ascii")
         ssock.sendall(req)
@@ -557,7 +897,6 @@ def measure_download(
             return False
 
         dl_sec = max(0.02, time.perf_counter() - body_start)
-        # Disqualify truncated stubs (<64KB) unless the connection stayed open near full window.
         if body_bytes < 65536 and dl_sec < max_dl_sec * 0.75:
             return False
 
@@ -592,11 +931,12 @@ def colo_bonus(colo: str) -> float:
 
 
 def score_node(node: CandidateNode, mode: str = "b2") -> float:
-    """Compute composite ranking score (`b2` = APAC/upstream weighted; `local` = latency+speed)."""
+    """Compute composite ranking score (`b2` = APAC/upstream weighted + jitter; `local` = latency+speed)."""
+    jitter_penalty = min(node.jitter_ms, 200.0) * 0.5
     if mode == "local":
         latency_part = max(0.0, 400.0 - node.ttfb_ms) * 1.2 - max(0.0, node.ttfb_ms - 400.0) * 0.4
         speed_part = min(node.speed_mbps, 100.0) * 4.0
-        return round(latency_part + speed_part, 2)
+        return round(latency_part + speed_part - jitter_penalty, 2)
 
     speed_part = min(node.speed_mbps, 80.0) * 4.0
     geo_part = colo_bonus(node.colo)
@@ -610,17 +950,17 @@ def score_node(node: CandidateNode, mode: str = "b2") -> float:
     if node.isp_tags:
         upstream_part += 20.0
 
-    return round(speed_part + geo_part + latency_part + upstream_part, 2)
+    return round(speed_part + geo_part + latency_part + upstream_part - jitter_penalty, 2)
 
 
 def pre_rank_for_speedtest(alive: list[CandidateNode], mode: str = "b2") -> list[CandidateNode]:
-    """Order Stage 1 survivors before running bounded-concurrency Stage 2 downloads."""
+    """Order Stage 1 survivors before running Stage 2 downloads."""
     def key_fn(n: CandidateNode) -> float:
-        base = colo_bonus(n.colo) + max(0.0, 400.0 - n.ttfb_ms) * (0.8 if mode == "local" else 0.2)
+        base = colo_bonus(n.colo) + max(0.0, 400.0 - n.ttfb_ms) * (0.8 if mode == "local" else 0.2) - min(n.jitter_ms, 200.0) * 0.4
         if n.upstream_mbps is not None:
-            base += min(n.upstream_mbps, 80.0)
+            base += min(n.upstream_mbps, 40.0) * 0.4
         if n.upstream_ms is not None:
-            base += max(0.0, 150.0 - n.upstream_ms) * 0.5
+            base += max(0.0, 150.0 - n.upstream_ms) * 0.4
         return base
 
     return sorted(alive, key=key_fn, reverse=True)
@@ -635,25 +975,30 @@ def run_speedtests(
     dl_bytes: int,
     max_dl_sec: float,
     connect_timeout: float,
+    use_curl: bool = True,
 ) -> list[CandidateNode]:
-    """Run low-concurrency download speedtests on pre-ranked alive candidates."""
+    """Run low-concurrency download speedtests (curl --http2 when available, else Python socket)."""
     ordered = pre_rank_for_speedtest(alive, mode=mode)
     if max_speedtest <= 0 or len(ordered) <= max_speedtest:
         targets = ordered
     else:
-        proxy_cap = min(max(40, max_speedtest // 3), sum(1 for n in ordered if not n.is_cf))
+        proxy_cap = min(max(20, max_speedtest // 3), sum(1 for n in ordered if not n.is_cf))
         proxy_targets = [n for n in ordered if not n.is_cf][:proxy_cap]
         cf_targets = [n for n in ordered if n.is_cf][: max_speedtest - len(proxy_targets)]
         targets = cf_targets + proxy_targets
-    passed: list[CandidateNode] = []
 
+    curl_bin, use_h2 = detect_curl() if use_curl else (None, False)
+
+    def test_one(n: CandidateNode) -> bool:
+        if curl_bin:
+            return measure_download_curl(n, curl_bin, use_h2, probe_host, dl_bytes, max_dl_sec, connect_timeout)
+        return measure_download_socket(n, probe_host, dl_bytes, max_dl_sec, connect_timeout)
+
+    passed: list[CandidateNode] = []
     pool = ThreadPoolExecutor(max_workers=max(1, dl_workers))
     try:
-        futures = {
-            pool.submit(measure_download, n, probe_host, dl_bytes, max_dl_sec, connect_timeout): n
-            for n in targets
-        }
-        overall_deadline = max(30.0, len(targets) * (max_dl_sec + connect_timeout) / max(1, dl_workers) + 20.0)
+        futures = {pool.submit(test_one, n): n for n in targets}
+        overall_deadline = max(45.0, len(targets) * (max_dl_sec + connect_timeout) / max(1, dl_workers) + 25.0)
         for fut in as_completed(futures, timeout=overall_deadline):
             node = futures[fut]
             try:
@@ -672,9 +1017,14 @@ def run_speedtests(
 
 
 def format_endpoint(node: CandidateNode) -> str:
-    """Format a scored node as `host:port#remark` compatible with edgetunnel ADDAPI."""
+    """Format a scored node as `host:port#CC | COLO | ... | ms | ±jitter | MB/s`."""
     host = f"[{node.ip}]" if ":" in node.ip else node.ip
-    parts = [node.colo or "CF"]
+    colo = node.colo or "CF"
+    country = COLO_TO_COUNTRY.get(colo, "")
+    parts: list[str] = []
+    if country:
+        parts.append(country)
+    parts.append(colo)
     if node.isp_tags:
         isp_str = "/".join(ISP_LABELS[k] for k in ("ct", "cu", "cmcc") if k in node.isp_tags)
         if isp_str:
@@ -682,6 +1032,7 @@ def format_endpoint(node: CandidateNode) -> str:
     if not node.is_cf:
         parts.append("反代")
     parts.append(f"{round(node.ttfb_ms)}ms")
+    parts.append(f"±{round(node.jitter_ms)}ms")
     parts.append(f"{node.speed_mbps:.2f}MB/s")
     return f"{host}:{node.port}#{' | '.join(parts)}"
 
@@ -704,16 +1055,24 @@ def write_outputs(
     min_speed_mbps: float,
     mode: str,
 ) -> dict[str, list[CandidateNode]]:
-    """Write best.txt, cf.txt, proxyip.txt, and report.json into out_dir."""
+    """Write top20.txt, best.txt, cf.txt, proxyip.txt, ipv6.txt, and report.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
     best_nodes = filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=top_n)
+    top20_nodes = best_nodes[:20]
     cf_nodes = filter_and_select([n for n in ranked if n.is_cf], min_speed_mbps=min_speed_mbps, top_n=top_n)
     proxy_nodes = filter_and_select([n for n in ranked if not n.is_cf], min_speed_mbps=min_speed_mbps, top_n=top_n)
+    ipv6_nodes = filter_and_select([n for n in ranked if ":" in n.ip], min_speed_mbps=min_speed_mbps, top_n=top_n)
 
-    (out_dir / "best.txt").write_text("\n".join(format_endpoint(n) for n in best_nodes) + ("\n" if best_nodes else ""), encoding="utf-8")
-    (out_dir / "cf.txt").write_text("\n".join(format_endpoint(n) for n in cf_nodes) + ("\n" if cf_nodes else ""), encoding="utf-8")
-    (out_dir / "proxyip.txt").write_text("\n".join(format_endpoint(n) for n in proxy_nodes) + ("\n" if proxy_nodes else ""), encoding="utf-8")
+    for filename, items in (
+        ("top20.txt", top20_nodes),
+        ("best.txt", best_nodes),
+        ("cf.txt", cf_nodes),
+        ("proxyip.txt", proxy_nodes),
+        ("ipv6.txt", ipv6_nodes),
+    ):
+        content = "\n".join(format_endpoint(n) for n in items) + ("\n" if items else "")
+        (out_dir / filename).write_text(content, encoding="utf-8")
 
     report = {
         "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -723,56 +1082,70 @@ def write_outputs(
             "sources_total": len(source_stats),
             "raw_unique_entries": total_raw,
             "expanded_candidates": total_candidates,
-            "stage1_alive": total_alive,
+            "stage1_verified": total_alive,
             "stage2_measured": len(ranked),
+            "selected_top20": len(top20_nodes),
             "selected_best": len(best_nodes),
             "selected_cf": len(cf_nodes),
             "selected_proxyip": len(proxy_nodes),
+            "selected_ipv6": len(ipv6_nodes),
         },
         "sources": source_stats,
         "top_best": [
             {
-                "endpoint": f"{n.ip}:{n.port}",
+                "endpoint": f"[{n.ip}]:{n.port}" if ":" in n.ip else f"{n.ip}:{n.port}",
                 "type": "cf" if n.is_cf else "proxyip",
+                "country": COLO_TO_COUNTRY.get(n.colo, ""),
                 "colo": n.colo,
                 "isp": sorted(n.isp_tags),
                 "ttfb_ms": round(n.ttfb_ms, 1),
+                "jitter_ms": round(n.jitter_ms, 1),
                 "speed_mbps": round(n.speed_mbps, 2),
                 "score": n.score,
             }
-            for n in best_nodes[:20]
+            for n in top20_nodes
         ],
     }
     (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"best": best_nodes, "cf": cf_nodes, "proxyip": proxy_nodes}
+    return {"top20": top20_nodes, "best": best_nodes, "cf": cf_nodes, "proxyip": proxy_nodes, "ipv6": ipv6_nodes}
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Fetch, probe, speedtest, and rank CF/ProxyIP nodes.")
+    parser = argparse.ArgumentParser(description="Fetch, strictly verify, speedtest, and rank CF/ProxyIP nodes.")
     parser.add_argument("--sources", type=Path, default=Path("sources.txt"))
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--mode", choices=("b2", "local"), default="b2")
     parser.add_argument("--top", type=int, default=50)
     parser.add_argument("--min-speed", type=float, default=0.5, help="Minimum MB/s threshold")
-    parser.add_argument("--max-speedtest", type=int, default=140, help="Max Stage 1 survivors to download-test (0 = all)")
+    parser.add_argument("--max-speedtest", type=int, default=90, help="Max Stage 1 survivors to download-test (0 = all)")
     parser.add_argument("--probe-workers", type=int, default=48)
-    parser.add_argument("--dl-workers", type=int, default=4)
+    parser.add_argument("--probe-rounds", type=int, default=3, help="Trace verification rounds for jitter")
+    parser.add_argument("--dl-workers", type=int, default=1, help="Download concurrency (1 avoids bandwidth contention)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
-    parser.add_argument("--dl-bytes", type=int, default=4_000_000)
-    parser.add_argument("--max-dl-sec", type=float, default=3.0)
+    parser.add_argument("--dl-bytes", type=int, default=3_000_000)
+    parser.add_argument("--max-dl-sec", type=float, default=2.5)
     parser.add_argument("--max-ips-per-domain", type=int, default=4)
     parser.add_argument("--probe-host", default=DEFAULT_PROBE_HOST)
+    parser.add_argument("--no-curl", action="store_true", help="Force Python TLS socket downloader instead of curl")
     args = parser.parse_args()
 
-    urls = load_source_urls(args.sources)
-    if not urls:
-        raise SystemExit(f"No URLs found in {args.sources}")
+    specs = load_source_specs(args.sources)
+    if not specs:
+        raise SystemExit(f"No sources found in {args.sources}")
 
     t0 = time.perf_counter()
-    raw_entries, source_stats = fetch_and_merge_sources(urls)
+    raw_entries, source_stats = fetch_and_merge_sources(specs)
     cf_networks = load_cf_networks()
     candidates = expand_to_candidates(raw_entries, cf_networks, max_ips_per_domain=args.max_ips_per_domain)
-    alive = probe_all_alive(candidates, probe_host=args.probe_host, timeout=args.timeout, workers=args.probe_workers)
+    self_ip = fetch_self_public_ip()
+    alive = probe_all_alive(
+        candidates,
+        probe_host=args.probe_host,
+        timeout=args.timeout,
+        workers=args.probe_workers,
+        rounds=args.probe_rounds,
+        self_public_ip=self_ip,
+    )
     ranked = run_speedtests(
         alive,
         mode=args.mode,
@@ -782,6 +1155,7 @@ def main() -> int:
         dl_bytes=args.dl_bytes,
         max_dl_sec=args.max_dl_sec,
         connect_timeout=args.timeout,
+        use_curl=not args.no_curl,
     )
     selected = write_outputs(
         out_dir=args.out,
@@ -798,10 +1172,11 @@ def main() -> int:
     elapsed = time.perf_counter() - t0
     print(
         f"Done in {elapsed:.1f}s | raw={len(raw_entries)} candidates={len(candidates)} "
-        f"alive={len(alive)} measured={len(ranked)} | "
-        f"best={len(selected['best'])} cf={len(selected['cf'])} proxyip={len(selected['proxyip'])}"
+        f"verified={len(alive)} measured={len(ranked)} | "
+        f"top20={len(selected['top20'])} best={len(selected['best'])} "
+        f"cf={len(selected['cf'])} proxyip={len(selected['proxyip'])} ipv6={len(selected['ipv6'])}"
     )
-    for node in selected["best"][:10]:
+    for node in selected["top20"][:10]:
         print(" ", format_endpoint(node))
     return 0
 
