@@ -72,18 +72,51 @@ COLO_TO_COUNTRY = {
     "YYZ": "CA", "YVR": "CA", "YUL": "CA",
     "LHR": "GB", "MAN": "GB", "DUB": "IE",
     "FRA": "DE", "DUS": "DE", "MUC": "DE", "HAM": "DE", "TXL": "DE", "BER": "DE",
-    "AMS": "NL", "CDG": "FR", "MRS": "FR", "ZRH": "CH", "VIE": "AT",
+    "AMS": "NL", "CDG": "FR", "MRS": "FR", "ZRH": "CH", "GVA": "CH", "VIE": "AT",
     "BRU": "BE", "CPH": "DK", "PRG": "CZ", "LIS": "PT", "ATH": "GR",
-    "MXP": "IT", "FCO": "IT", "MAD": "ES", "BCN": "ES", "WAW": "PL",
+    "MXP": "IT", "FCO": "IT", "PMO": "IT", "MAD": "ES", "BCN": "ES", "WAW": "PL",
     "ARN": "SE", "HEL": "FI", "OSL": "NO", "BUD": "HU", "OTP": "RO",
     "SOF": "BG", "RIX": "LV", "VNO": "LT", "TLL": "EE", "KEF": "IS",
+    "BEG": "RS", "BTS": "SK", "TIA": "AL", "KIV": "MD", "RMO": "MD", "KBP": "UA",
+    "DME": "RU", "TBS": "GE", "EVN": "AM", "GYD": "AZ", "LCA": "CY",
+    "AKX": "KZ", "ALA": "KZ", "NQZ": "KZ",
     "SYD": "AU", "MEL": "AU", "BNE": "AU", "AKL": "NZ",
     "KUL": "MY", "BKK": "TH", "MNL": "PH", "CGK": "ID", "SGN": "VN", "HAN": "VN",
     "DEL": "IN", "BOM": "IN", "MAA": "IN", "BLR": "IN",
-    "DXB": "AE", "AUH": "AE", "DOH": "QA", "RUH": "SA", "JED": "SA",
-    "IST": "TR", "TLV": "IL", "JNB": "ZA", "CPT": "ZA",
+    "DXB": "AE", "AUH": "AE", "DOH": "QA", "RUH": "SA", "JED": "SA", "MCT": "OM",
+    "IST": "TR", "TLV": "IL", "JNB": "ZA", "CPT": "ZA", "LOS": "NG",
     "GRU": "BR", "GIG": "BR", "EZE": "AR", "SCL": "CL", "BOG": "CO",
-    "MEX": "MX", "QRO": "MX",
+    "MEX": "MX", "QRO": "MX", "SDQ": "DO",
+}
+
+COUNTRY_TO_ZH = {
+    "AE": "阿联酋", "AL": "阿尔巴尼亚", "AM": "亚美尼亚", "AO": "安哥拉", "AR": "阿根廷",
+    "AT": "奥地利", "AU": "澳大利亚", "AZ": "阿塞拜疆", "BB": "巴巴多斯", "BD": "孟加拉国",
+    "BE": "比利时", "BF": "布基纳法索", "BG": "保加利亚", "BH": "巴林", "BN": "文莱",
+    "BO": "玻利维亚", "BR": "巴西", "BT": "不丹", "BW": "博茨瓦纳", "BY": "白俄罗斯",
+    "CA": "加拿大", "CD": "刚果(金)", "CH": "瑞士", "CI": "科特迪瓦", "CL": "智利",
+    "CM": "喀麦隆", "CN": "中国", "CO": "哥伦比亚", "CR": "哥斯达黎加", "CY": "塞浦路斯",
+    "CZ": "捷克", "DE": "德国", "DJ": "吉布提", "DK": "丹麦", "DO": "多米尼加",
+    "DZ": "阿尔及利亚", "EC": "厄瓜多尔", "EE": "爱沙尼亚", "EG": "埃及", "ES": "西班牙",
+    "ET": "埃塞俄比亚", "FI": "芬兰", "FJ": "斐济", "FR": "法国", "GB": "英国",
+    "GD": "格林纳达", "GE": "格鲁吉亚", "GH": "加纳", "GR": "希腊", "GT": "危地马拉",
+    "GU": "关岛", "GY": "圭亚那", "HK": "香港", "HN": "洪都拉斯", "HR": "克罗地亚",
+    "HU": "匈牙利", "ID": "印度尼西亚", "IE": "爱尔兰", "IL": "以色列", "IN": "印度",
+    "IQ": "伊拉克", "IS": "冰岛", "IT": "意大利", "JM": "牙买加", "JO": "约旦",
+    "JP": "日本", "KE": "肯尼亚", "KG": "吉尔吉斯斯坦", "KH": "柬埔寨", "KR": "韩国",
+    "KW": "科威特", "KZ": "哈萨克斯坦", "LA": "老挝", "LB": "黎巴嫩", "LK": "斯里兰卡",
+    "LT": "立陶宛", "LU": "卢森堡", "LV": "拉脱维亚", "MD": "摩尔多瓦", "MG": "马达加斯加",
+    "MK": "北马其顿", "MN": "蒙古", "MO": "澳门", "MT": "马耳他", "MU": "毛里求斯",
+    "MV": "马尔代夫", "MW": "马拉维", "MX": "墨西哥", "MY": "马来西亚", "MZ": "莫桑比克",
+    "NA": "纳米比亚", "NC": "新喀里多尼亚", "NG": "尼日利亚", "NL": "荷兰", "NO": "挪威",
+    "NP": "尼泊尔", "NZ": "新西兰", "OM": "阿曼", "PA": "巴拿马", "PE": "秘鲁",
+    "PF": "法属波利尼西亚", "PH": "菲律宾", "PK": "巴基斯坦", "PL": "波兰", "PR": "波多黎各",
+    "PS": "巴勒斯坦", "PT": "葡萄牙", "PY": "巴拉圭", "QA": "卡塔尔", "RE": "留尼汪",
+    "RO": "罗马尼亚", "RS": "塞尔维亚", "RU": "俄罗斯", "RW": "卢旺达", "SA": "沙特阿拉伯",
+    "SE": "瑞典", "SG": "新加坡", "SI": "斯洛文尼亚", "SK": "斯洛伐克", "SN": "塞内加尔",
+    "SR": "苏里南", "TH": "泰国", "TJ": "塔吉克斯坦", "TN": "突尼斯", "TR": "土耳其",
+    "TT": "特立尼达和多巴哥", "TW": "台湾", "TZ": "坦桑尼亚", "UA": "乌克兰", "UG": "乌干达",
+    "US": "美国", "VN": "越南", "XK": "科索沃", "ZA": "南非", "ZM": "赞比亚", "ZW": "津巴布韦",
 }
 
 APAC_TIER1_COLOS = frozenset({"HKG", "MFM", "TPE", "KHH", "NRT", "KIX", "ICN", "SIN"})
@@ -134,6 +167,7 @@ class CandidateNode:
     ttfb_ms: float = 0.0
     jitter_ms: float = 0.0
     colo: str = ""
+    ip_country: str = ""
     speed_mbps: float = 0.0
     dl_bytes: int = 0
     score: float = 0.0
@@ -1054,14 +1088,87 @@ def run_speedtests(
     return passed
 
 
-def format_endpoint(node: CandidateNode) -> str:
-    """Format a scored node as `host:port#CC | COLO | ... | MB/s` (without runner latency)."""
+def load_cf_colo_map() -> dict[str, str]:
+    """Load Cloudflare official IATA PoP -> ISO country map merged over built-in fallback."""
+    colo_map = dict(COLO_TO_COUNTRY)
+    try:
+        req = urllib.request.Request(
+            "https://speed.cloudflare.com/locations",
+            headers={"User-Agent": DEFAULT_USER_AGENT, "Referer": "https://speed.cloudflare.com/"},
+        )
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=8.0, context=ctx) as resp:
+            if resp.status == 200:
+                items = json.loads(resp.read().decode("utf-8", errors="replace"))
+                if isinstance(items, list):
+                    for item in items:
+                        iata = str(item.get("iata") or "").upper().strip()
+                        cca2 = str(item.get("cca2") or "").upper().strip()
+                        if iata and cca2:
+                            colo_map[iata] = cca2
+    except Exception:
+        pass
+    return colo_map
+
+
+def verify_proxy_countries(nodes: list[CandidateNode], batch_size: int = 100, timeout: float = 10.0) -> None:
+    """Verify real country codes for non-CF ProxyIPs via ip-api.com batch endpoint."""
+    unique_ips = sorted({n.ip for n in nodes if not n.is_cf})
+    if not unique_ips:
+        return
+    ip_to_cc: dict[str, str] = {}
+    for start in range(0, len(unique_ips), batch_size):
+        chunk = unique_ips[start : start + batch_size]
+        try:
+            req = urllib.request.Request(
+                "http://ip-api.com/batch?fields=query,countryCode,status",
+                data=json.dumps(chunk).encode("utf-8"),
+                headers={"Content-Type": "application/json", "User-Agent": DEFAULT_USER_AGENT},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status != 200:
+                    continue
+                results = json.loads(resp.read().decode("utf-8", errors="replace"))
+            if isinstance(results, list):
+                for item in results:
+                    if item.get("status") == "success":
+                        query = str(item.get("query") or "").strip()
+                        cc = str(item.get("countryCode") or "").upper().strip()
+                        if query and cc:
+                            ip_to_cc[query] = cc
+        except Exception:
+            continue
+        if start + batch_size < len(unique_ips):
+            time.sleep(0.2)
+
+    for node in nodes:
+        if not node.is_cf and node.ip in ip_to_cc:
+            node.ip_country = ip_to_cc[node.ip]
+
+
+def get_node_country_code(node: CandidateNode, colo_map: dict[str, str] | None = None) -> str:
+    """Return verified ISO country code (real IP geolocation for ProxyIP, CF PoP for official CF)."""
+    if not node.is_cf and node.ip_country:
+        return node.ip_country.upper()
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
+    return cmap.get(node.colo.upper(), "")
+
+
+def get_country_zh(country_code: str) -> str:
+    """Translate an ISO-3166 country code to Chinese name."""
+    cc = country_code.upper().strip()
+    return COUNTRY_TO_ZH.get(cc, cc)
+
+
+def format_endpoint(node: CandidateNode, colo_map: dict[str, str] | None = None) -> str:
+    """Format a scored node as `host:port#中文地区 | 机房 | ... | MB/s` (without runner latency)."""
     host = f"[{node.ip}]" if ":" in node.ip else node.ip
     colo = node.colo or "CF"
-    country = COLO_TO_COUNTRY.get(colo, "")
+    country_code = get_node_country_code(node, colo_map)
     parts: list[str] = []
-    if country:
-        parts.append(country)
+    if country_code:
+        parts.append(get_country_zh(country_code))
     parts.append(colo)
     if node.isp_tags:
         isp_str = "/".join(ISP_LABELS[k] for k in ("ct", "cu", "cmcc") if k in node.isp_tags)
@@ -1080,11 +1187,15 @@ def filter_and_select(nodes: list[CandidateNode], min_speed_mbps: float, top_n: 
     return pool[:top_n] if top_n > 0 else pool
 
 
-def select_per_region(nodes: list[CandidateNode], per_region: int = 20) -> dict[str, list[CandidateNode]]:
-    """Group pre-ranked nodes by country/region and take up to `per_region` per group."""
+def select_per_region(
+    nodes: list[CandidateNode],
+    per_region: int = 20,
+    colo_map: dict[str, str] | None = None,
+) -> dict[str, list[CandidateNode]]:
+    """Group pre-ranked nodes by verified country/region code and take up to `per_region` per group."""
     grouped: dict[str, list[CandidateNode]] = {}
     for node in nodes:
-        region = COLO_TO_COUNTRY.get(node.colo, node.colo or "OTHER")
+        region = get_node_country_code(node, colo_map) or node.colo or "OTHER"
         bucket = grouped.setdefault(region, [])
         if per_region <= 0 or len(bucket) < per_region:
             bucket.append(node)
@@ -1107,9 +1218,11 @@ def write_outputs(
     min_speed_mbps: float,
     mode: str,
     per_region: int = 20,
+    colo_map: dict[str, str] | None = None,
 ) -> dict[str, list[CandidateNode]]:
     """Write top20.txt, best.txt, cf.txt, proxyip.txt, ipv6.txt, region_top20.txt, regions/*.txt, and report.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
 
     best_nodes = filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=top_n)
     top20_nodes = best_nodes[:20]
@@ -1117,7 +1230,11 @@ def write_outputs(
     proxy_nodes = filter_and_select([n for n in ranked if not n.is_cf], min_speed_mbps=min_speed_mbps, top_n=top_n)
     ipv6_nodes = filter_and_select([n for n in ranked if ":" in n.ip], min_speed_mbps=min_speed_mbps, top_n=top_n)
 
-    region_groups = select_per_region(filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=0), per_region=per_region)
+    region_groups = select_per_region(
+        filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=0),
+        per_region=per_region,
+        colo_map=cmap,
+    )
     region_top_nodes = [n for items in region_groups.values() for n in items]
 
     for filename, items in (
@@ -1128,7 +1245,7 @@ def write_outputs(
         ("ipv6.txt", ipv6_nodes),
         ("region_top20.txt", region_top_nodes),
     ):
-        content = "\n".join(format_endpoint(n) for n in items) + ("\n" if items else "")
+        content = "\n".join(format_endpoint(n, cmap) for n in items) + ("\n" if items else "")
         (out_dir / filename).write_text(content, encoding="utf-8")
 
     regions_dir = out_dir / "regions"
@@ -1137,7 +1254,7 @@ def write_outputs(
         stale.unlink()
     for region, items in region_groups.items():
         safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", region)
-        content = "\n".join(format_endpoint(n) for n in items) + ("\n" if items else "")
+        content = "\n".join(format_endpoint(n, cmap) for n in items) + ("\n" if items else "")
         (regions_dir / f"{safe_name}.txt").write_text(content, encoding="utf-8")
 
     report = {
@@ -1157,14 +1274,18 @@ def write_outputs(
             "selected_ipv6": len(ipv6_nodes),
             "selected_region_top20": len(region_top_nodes),
             "regions": {k: len(v) for k, v in region_groups.items()},
+            "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },
         "sources": source_stats,
         "top_best": [
             {
                 "endpoint": f"[{n.ip}]:{n.port}" if ":" in n.ip else f"{n.ip}:{n.port}",
                 "type": "cf" if n.is_cf else "proxyip",
-                "country": COLO_TO_COUNTRY.get(n.colo, ""),
+                "country": get_node_country_code(n, cmap),
+                "country_zh": get_country_zh(get_node_country_code(n, cmap)),
                 "colo": n.colo,
+                "colo_country": cmap.get(n.colo.upper(), ""),
+                "ip_country": n.ip_country,
                 "isp": sorted(n.isp_tags),
                 "ttfb_ms": round(n.ttfb_ms, 1),
                 "jitter_ms": round(n.jitter_ms, 1),
@@ -1233,6 +1354,8 @@ def main() -> int:
         connect_timeout=args.timeout,
         use_curl=not args.no_curl,
     )
+    colo_map = load_cf_colo_map()
+    verify_proxy_countries(ranked)
     selected = write_outputs(
         out_dir=args.out,
         ranked=ranked,
@@ -1244,6 +1367,7 @@ def main() -> int:
         min_speed_mbps=args.min_speed,
         mode=args.mode,
         per_region=args.per_region,
+        colo_map=colo_map,
     )
 
     elapsed = time.perf_counter() - t0
@@ -1255,7 +1379,7 @@ def main() -> int:
         f"region_top20={len(selected['region_top20'])} ipv6={len(selected['ipv6'])}"
     )
     for node in selected["top20"][:10]:
-        print(" ", format_endpoint(node))
+        print(" ", format_endpoint(node, colo_map))
     return 0
 
 

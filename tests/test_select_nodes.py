@@ -152,7 +152,22 @@ class SelectNodesTests(unittest.TestCase):
         )
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(jittery, mode="b2"))
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(slow_stale, mode="b2"))
-        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#HK | HKG | 电信 | 25.00MB/s")
+        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#香港 | HKG | 电信 | 25.00MB/s")
+
+        # ProxyIP with verified real IP country overrides CF colo country while preserving PoP code.
+        tw_via_hkg = sn.CandidateNode(
+            ip="45.221.115.182",
+            port=443,
+            is_cf=False,
+            colo="HKG",
+            ip_country="TW",
+            speed_mbps=2.79,
+        )
+        self.assertEqual(sn.format_endpoint(tw_via_hkg), "45.221.115.182:443#台湾 | HKG | 反代 | 2.79MB/s")
+
+        # Every built-in PoP mapping must resolve to a Chinese name.
+        for iata, cc in sn.COLO_TO_COUNTRY.items():
+            self.assertIn(cc, sn.COUNTRY_TO_ZH, f"{iata} -> {cc} missing Chinese label")
 
     def test_merge_and_output_files(self) -> None:
         nodes = [
@@ -179,7 +194,7 @@ class SelectNodesTests(unittest.TestCase):
             self.assertEqual(len(res["proxyip"]), 1)
             self.assertEqual(len(res["ipv6"]), 1)
             self.assertTrue((out_dir / "top20.txt").exists())
-            self.assertIn("[2606:4700::1]:443#SG | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
+            self.assertIn("[2606:4700::1]:443#新加坡 | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
             self.assertIn("反代", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
 
         # Verify top_n=0 retains all nodes meeting min_speed_mbps when >=10 qualify.
@@ -195,6 +210,9 @@ class SelectNodesTests(unittest.TestCase):
         self.assertEqual(sn.COLO_TO_COUNTRY["DUB"], "IE")
         self.assertEqual(sn.COLO_TO_COUNTRY["HAM"], "DE")
         self.assertEqual(sn.COLO_TO_COUNTRY["VIE"], "AT")
+        self.assertEqual(sn.COLO_TO_COUNTRY["KIV"], "MD")
+        self.assertEqual(sn.get_country_zh("KZ"), "哈萨克斯坦")
+        self.assertEqual(sn.get_country_zh("RS"), "塞尔维亚")
 
         nodes = [
             sn.CandidateNode(f"104.16.1.{i}", 443, True, ttfb_ms=50, colo="ORD", speed_mbps=30.0 - i * 0.1, score=300.0 - i)
