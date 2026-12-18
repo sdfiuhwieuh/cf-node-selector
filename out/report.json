@@ -1,54 +1,34 @@
 {
-  "updated_utc": "2026-12-18T01:37:10Z",
+  "updated_utc": "2026-12-18T01:50:35Z",
   "mode": "b2",
   "summary": {
     "sources_ok": 16,
     "sources_total": 16,
-    "raw_unique_entries": 454,
-    "expanded_candidates": 552,
-    "stage1_verified": 505,
-    "stage2_measured": 90,
+    "raw_unique_entries": 467,
+    "expanded_candidates": 587,
+    "stage1_verified": 536,
+    "stage2_measured": 531,
     "selected_top20": 20,
-    "selected_best": 50,
-    "selected_cf": 50,
-    "selected_proxyip": 27,
+    "selected_best": 521,
+    "selected_cf": 436,
+    "selected_proxyip": 85,
     "selected_ipv6": 0
   },
   "sources": [
-    {
-      "url": "https://bestcf.pages.dev/domain/qms/all.txt",
-      "ok": true,
-      "parsed": 7
-    },
-    {
-      "url": "https://bestcf.pages.dev/vps789/top100.txt",
-      "ok": true,
-      "parsed": 100
-    },
     {
       "url": "https://bestcf.pages.dev/domain/all.txt",
       "ok": true,
       "parsed": 82
     },
     {
+      "url": "https://bestcf.pages.dev/domain/qms/all.txt",
+      "ok": true,
+      "parsed": 7
+    },
+    {
       "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
       "ok": true,
       "parsed": 13
-    },
-    {
-      "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
-      "ok": true,
-      "parsed": 15
-    },
-    {
-      "url": "https://vps789.com/openApi/cfIpApi",
-      "ok": true,
-      "parsed": 20
-    },
-    {
-      "url": "https://vps789.com/openApi/cfIpTop20",
-      "ok": true,
-      "parsed": 20
     },
     {
       "url": "https://bestcf.pages.dev/uouin/all.txt",
@@ -61,14 +41,34 @@
       "parsed": 18
     },
     {
-      "url": "https://bestcf.pages.dev/gslege/Cfxyz.txt",
+      "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
       "ok": true,
-      "parsed": 1
+      "parsed": 15
     },
     {
       "url": "https://bestcf.pages.dev/lzj/all.txt",
       "ok": true,
       "parsed": 50
+    },
+    {
+      "url": "https://bestcf.pages.dev/vps789/top100.txt",
+      "ok": true,
+      "parsed": 100
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpTop20",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpApi",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://bestcf.pages.dev/gslege/Cfxyz.txt",
+      "ok": true,
+      "parsed": 1
     },
     {
       "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4",
@@ -98,266 +98,265 @@
   ],
   "top_best": [
     {
-      "endpoint": "104.18.45.165:443",
+      "endpoint": "172.64.229.8:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
       "isp": [
         "ct"
       ],
-      "ttfb_ms": 60.3,
-      "jitter_ms": 2.9,
+      "ttfb_ms": 66.1,
+      "jitter_ms": 6.0,
       "speed_mbps": 143.05,
-      "score": 592.49
+      "score": 475.55
     },
     {
-      "endpoint": "104.18.44.25:443",
+      "endpoint": "104.17.145.45:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 59.9,
-      "jitter_ms": 1.8,
-      "speed_mbps": 143.05,
-      "score": 592.28
-    },
-    {
-      "endpoint": "172.64.157.39:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 57.9,
-      "jitter_ms": 2.2,
-      "speed_mbps": 143.05,
-      "score": 592.26
-    },
-    {
-      "endpoint": "104.18.39.11:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 57.4,
-      "jitter_ms": 4.8,
-      "speed_mbps": 143.05,
-      "score": 591.44
-    },
-    {
-      "endpoint": "104.18.35.5:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 58.8,
-      "jitter_ms": 5.1,
-      "speed_mbps": 143.05,
-      "score": 591.39
-    },
-    {
-      "endpoint": "104.18.37.241:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 58.9,
-      "jitter_ms": 5.2,
-      "speed_mbps": 143.05,
-      "score": 590.67
-    },
-    {
-      "endpoint": "172.64.158.77:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 60.7,
-      "jitter_ms": 5.4,
-      "speed_mbps": 143.05,
-      "score": 590.34
-    },
-    {
-      "endpoint": "104.18.40.155:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 66.2,
-      "jitter_ms": 5.6,
-      "speed_mbps": 90.18,
-      "score": 588.66
-    },
-    {
-      "endpoint": "172.64.150.129:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 66.7,
-      "jitter_ms": 10.6,
-      "speed_mbps": 143.05,
-      "score": 584.08
-    },
-    {
-      "endpoint": "104.17.159.237:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 66.0,
-      "jitter_ms": 10.7,
-      "speed_mbps": 143.05,
-      "score": 577.8
-    },
-    {
-      "endpoint": "172.64.159.136:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 55.6,
-      "jitter_ms": 2.8,
-      "speed_mbps": 143.05,
-      "score": 577.17
-    },
-    {
-      "endpoint": "172.64.157.212:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 54.1,
-      "jitter_ms": 1.2,
-      "speed_mbps": 95.52,
-      "score": 576.77
-    },
-    {
-      "endpoint": "198.41.208.144:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc",
-        "cu"
-      ],
-      "ttfb_ms": 55.5,
-      "jitter_ms": 0.8,
-      "speed_mbps": 143.05,
-      "score": 575.42
-    },
-    {
-      "endpoint": "172.64.156.140:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 57.8,
-      "jitter_ms": 4.3,
-      "speed_mbps": 143.05,
-      "score": 575.24
-    },
-    {
-      "endpoint": "172.64.229.145:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
       "isp": [
         "cmcc"
       ],
       "ttfb_ms": 59.1,
-      "jitter_ms": 0.9,
+      "jitter_ms": 1.1,
       "speed_mbps": 143.05,
-      "score": 575.21
+      "score": 464.93
     },
     {
-      "endpoint": "198.41.209.101:443",
+      "endpoint": "104.18.43.31:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 61.4,
+      "jitter_ms": 4.5,
+      "speed_mbps": 119.55,
+      "score": 464.43
+    },
+    {
+      "endpoint": "198.41.209.225:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
       "isp": [
         "cmcc",
         "cu"
       ],
-      "ttfb_ms": 55.5,
-      "jitter_ms": 2.2,
-      "speed_mbps": 95.57,
-      "score": 575.11
+      "ttfb_ms": 61.1,
+      "jitter_ms": 1.8,
+      "speed_mbps": 137.5,
+      "score": 463.53
     },
     {
-      "endpoint": "172.64.154.119:443",
+      "endpoint": "104.17.147.97:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 56.5,
-      "jitter_ms": 2.1,
-      "speed_mbps": 143.05,
-      "score": 574.38
-    },
-    {
-      "endpoint": "172.64.152.70:443",
-      "type": "cf",
-      "country": "US",
-      "colo": "SJC",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 55.4,
+      "ttfb_ms": 61.3,
       "jitter_ms": 2.2,
       "speed_mbps": 143.05,
-      "score": 574.29
+      "score": 463.05
     },
     {
-      "endpoint": "172.64.155.92:443",
+      "endpoint": "104.16.153.163:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 57.9,
-      "jitter_ms": 3.2,
+      "ttfb_ms": 64.7,
+      "jitter_ms": 2.5,
       "speed_mbps": 143.05,
-      "score": 573.87
+      "score": 462.15
     },
     {
-      "endpoint": "104.17.168.34:443",
+      "endpoint": "104.17.153.140:443",
       "type": "cf",
       "country": "US",
-      "colo": "SJC",
+      "colo": "ORD",
       "isp": [
         "cmcc"
       ],
-      "ttfb_ms": 67.8,
-      "jitter_ms": 10.9,
+      "ttfb_ms": 62.4,
+      "jitter_ms": 3.4,
       "speed_mbps": 143.05,
-      "score": 573.09
+      "score": 462.04
+    },
+    {
+      "endpoint": "104.17.96.215:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 59.8,
+      "jitter_ms": 0.5,
+      "speed_mbps": 143.05,
+      "score": 461.84
+    },
+    {
+      "endpoint": "104.17.165.170:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 64.2,
+      "jitter_ms": 3.5,
+      "speed_mbps": 143.05,
+      "score": 461.41
+    },
+    {
+      "endpoint": "104.17.158.243:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 63.7,
+      "jitter_ms": 5.1,
+      "speed_mbps": 96.9,
+      "score": 461.01
+    },
+    {
+      "endpoint": "104.17.104.9:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 62.9,
+      "jitter_ms": 5.0,
+      "speed_mbps": 143.05,
+      "score": 460.96
+    },
+    {
+      "endpoint": "104.16.148.19:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 65.1,
+      "jitter_ms": 4.8,
+      "speed_mbps": 143.05,
+      "score": 460.54
+    },
+    {
+      "endpoint": "104.19.58.253:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 63.7,
+      "jitter_ms": 6.8,
+      "speed_mbps": 143.05,
+      "score": 460.15
+    },
+    {
+      "endpoint": "104.18.42.67:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 57.7,
+      "jitter_ms": 1.9,
+      "speed_mbps": 113.11,
+      "score": 459.35
+    },
+    {
+      "endpoint": "172.64.229.159:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 70.4,
+      "jitter_ms": 6.6,
+      "speed_mbps": 143.05,
+      "score": 459.08
+    },
+    {
+      "endpoint": "172.64.149.164:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "ct"
+      ],
+      "ttfb_ms": 58.8,
+      "jitter_ms": 1.9,
+      "speed_mbps": 143.05,
+      "score": 455.56
+    },
+    {
+      "endpoint": "172.64.156.112:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc",
+        "ct"
+      ],
+      "ttfb_ms": 60.7,
+      "jitter_ms": 2.7,
+      "speed_mbps": 143.05,
+      "score": 455.37
+    },
+    {
+      "endpoint": "172.64.152.152:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [],
+      "ttfb_ms": 58.2,
+      "jitter_ms": 3.3,
+      "speed_mbps": 143.05,
+      "score": 454.79
+    },
+    {
+      "endpoint": "104.18.40.77:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc"
+      ],
+      "ttfb_ms": 58.8,
+      "jitter_ms": 2.9,
+      "speed_mbps": 143.05,
+      "score": 454.66
+    },
+    {
+      "endpoint": "104.18.39.78:443",
+      "type": "cf",
+      "country": "US",
+      "colo": "ORD",
+      "isp": [
+        "cmcc",
+        "ct"
+      ],
+      "ttfb_ms": 61.4,
+      "jitter_ms": 4.1,
+      "speed_mbps": 143.05,
+      "score": 452.98
     }
   ]
 }
