@@ -591,6 +591,7 @@ def is_valid_cf_trace(
     trace: dict[str, str],
     expected_ua: str,
     self_public_ip: str = "",
+    reject_self_ip: bool = True,
 ) -> bool:
     """Verify strict Cloudflare/reverse-proxy authenticity on /cdn-cgi/trace responses."""
     if status != 200:
@@ -605,7 +606,8 @@ def is_valid_cf_trace(
         return False
     if expected_ua and trace.get("uag") != expected_ua:
         return False
-    if self_public_ip and trace.get("ip") == self_public_ip:
+    # Official CF Anycast nodes echo the caller's own public IP; only non-CF ProxyIPs must differ.
+    if reject_self_ip and self_public_ip and trace.get("ip") == self_public_ip:
         return False
     return True
 
@@ -633,6 +635,7 @@ def probe_trace_once(
     probe_host: str,
     timeout: float,
     self_public_ip: str = "",
+    reject_self_ip: bool = True,
 ) -> tuple[float, float, float, str] | None:
     """Execute one TCP + TLS + /cdn-cgi/trace check; return (tcp_ms, tls_ms, ttfb_ms, colo) or None."""
     tls_ctx = make_unverified_tls_context()
@@ -666,7 +669,14 @@ def probe_trace_once(
         ttfb_ms = (time.perf_counter() - t0) * 1000.0
 
         status, headers, trace = parse_trace_response(b"".join(chunks).decode("utf-8", errors="replace"))
-        if not is_valid_cf_trace(status, headers, trace, DEFAULT_USER_AGENT, self_public_ip=self_public_ip):
+        if not is_valid_cf_trace(
+            status,
+            headers,
+            trace,
+            DEFAULT_USER_AGENT,
+            self_public_ip=self_public_ip,
+            reject_self_ip=reject_self_ip,
+        ):
             return None
         return (tcp_ms, tls_ms, ttfb_ms, trace["colo"].upper())
     except Exception:
@@ -697,7 +707,14 @@ def probe_node_rounds(
     tls_last = 0.0
     colo = ""
     for _ in range(max(1, rounds)):
-        res = probe_trace_once(node.ip, node.port, probe_host, timeout, self_public_ip=self_public_ip)
+        res = probe_trace_once(
+            node.ip,
+            node.port,
+            probe_host,
+            timeout,
+            self_public_ip=self_public_ip,
+            reject_self_ip=not node.is_cf,
+        )
         if res is None:
             return None
         tcp_last, tls_last, ttfb, colo = res

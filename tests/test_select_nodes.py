@@ -87,8 +87,10 @@ class SelectNodesTests(unittest.TestCase):
             f"ip=1.2.3.4\ncolo=HKG\nvisit_scheme=https\ntls=TLSv1.3\nkex=X25519\nuag={sn.DEFAULT_USER_AGENT}\n"
         )
         st, hdrs, tr = sn.parse_trace_response(raw_ok)
-        self.assertTrue(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="9.9.9.9"))
-        self.assertFalse(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="1.2.3.4"))
+        self.assertTrue(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="9.9.9.9", reject_self_ip=True))
+        self.assertFalse(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="1.2.3.4", reject_self_ip=True))
+        # Official CF edge nodes legitimately echo the caller's own public IP in trace.
+        self.assertTrue(sn.is_valid_cf_trace(st, hdrs, tr, sn.DEFAULT_USER_AGENT, self_public_ip="1.2.3.4", reject_self_ip=False))
         self.assertFalse(sn.is_valid_cf_trace(st, {"server": "nginx"}, tr, sn.DEFAULT_USER_AGENT))
         self.assertFalse(sn.is_valid_cf_trace(st, hdrs, {**tr, "uag": "curl/8.0"}, sn.DEFAULT_USER_AGENT))
 
