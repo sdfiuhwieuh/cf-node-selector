@@ -135,7 +135,7 @@ class SelectNodesTests(unittest.TestCase):
         )
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(jittery, mode="b2"))
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(slow_stale, mode="b2"))
-        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#HK | HKG | 电信 | 190ms | ±5ms | 25.00MB/s")
+        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#HK | HKG | 电信 | 25.00MB/s")
 
     def test_merge_and_output_files(self) -> None:
         nodes = [

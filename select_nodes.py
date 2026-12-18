@@ -1047,7 +1047,7 @@ def run_speedtests(
 
 
 def format_endpoint(node: CandidateNode) -> str:
-    """Format a scored node as `host:port#CC | COLO | ... | ms | ±jitter | MB/s`."""
+    """Format a scored node as `host:port#CC | COLO | ... | MB/s` (without runner latency)."""
     host = f"[{node.ip}]" if ":" in node.ip else node.ip
     colo = node.colo or "CF"
     country = COLO_TO_COUNTRY.get(colo, "")
@@ -1061,8 +1061,6 @@ def format_endpoint(node: CandidateNode) -> str:
             parts.append(isp_str)
     if not node.is_cf:
         parts.append("反代")
-    parts.append(f"{round(node.ttfb_ms)}ms")
-    parts.append(f"±{round(node.jitter_ms)}ms")
     parts.append(f"{node.speed_mbps:.2f}MB/s")
     return f"{host}:{node.port}#{' | '.join(parts)}"
 
