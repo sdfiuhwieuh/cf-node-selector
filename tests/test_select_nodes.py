@@ -152,7 +152,7 @@ class SelectNodesTests(unittest.TestCase):
         )
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(jittery, mode="b2"))
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(slow_stale, mode="b2"))
-        self.assertEqual(sn.format_endpoint(stable), "172.64.229.180:443#香港 | HKG | 电信 | 25.00MB/s")
+        self.assertEqual(sn.format_endpoint(stable, region_rank=1), "172.64.229.180:443#香港01 | HKG | 25.00MB/s")
 
         # ProxyIP with verified real IP country overrides CF colo country while preserving PoP code.
         tw_via_hkg = sn.CandidateNode(
@@ -163,7 +163,7 @@ class SelectNodesTests(unittest.TestCase):
             ip_country="TW",
             speed_mbps=2.79,
         )
-        self.assertEqual(sn.format_endpoint(tw_via_hkg), "45.221.115.182:443#台湾 | HKG | 反代 | 2.79MB/s")
+        self.assertEqual(sn.format_endpoint(tw_via_hkg, region_rank=1), "45.221.115.182:443#台湾01 | HKG | 2.79MB/s")
 
         # Every built-in PoP mapping must resolve to a Chinese name.
         for iata, cc in sn.COLO_TO_COUNTRY.items():
@@ -194,8 +194,8 @@ class SelectNodesTests(unittest.TestCase):
             self.assertEqual(len(res["proxyip"]), 1)
             self.assertEqual(len(res["ipv6"]), 1)
             self.assertTrue((out_dir / "top20.txt").exists())
-            self.assertIn("[2606:4700::1]:443#新加坡 | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
-            self.assertIn("反代", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
+            self.assertIn("[2606:4700::1]:443#新加坡01 | SIN | 18.00MB/s", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
+            self.assertIn("149.104.22.2:40867#香港01 | HKG | 15.00MB/s", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
 
         # Verify top_n=0 retains all nodes meeting min_speed_mbps when >=10 qualify.
         many = [
@@ -215,15 +215,17 @@ class SelectNodesTests(unittest.TestCase):
         self.assertEqual(sn.get_country_zh("RS"), "塞尔维亚")
 
         nodes = [
-            sn.CandidateNode(f"104.16.1.{i}", 443, True, ttfb_ms=50, colo="ORD", speed_mbps=30.0 - i * 0.1, score=300.0 - i)
-            for i in range(25)
+            sn.CandidateNode(f"104.16.1.{i}", 443, True, ttfb_ms=50, colo="ORD", speed_mbps=30.0 - i * 0.1, score=280.0 - i)
+            for i in range(8)
         ] + [
-            sn.CandidateNode(f"152.175.37.{i}", 443, False, ttfb_ms=200, colo="HKG", speed_mbps=10.0, score=250.0 - i)
-            for i in range(5)
+            sn.CandidateNode(f"152.175.37.{i}", 443, False, ttfb_ms=200, colo="HKG", speed_mbps=10.0, score=320.0 - i)
+            for i in range(3)
         ]
-        grouped = sn.select_per_region(nodes, per_region=20)
-        self.assertEqual(len(grouped["US"]), 20)
-        self.assertEqual(len(grouped["HK"]), 5)
+        grouped = sn.select_per_region(nodes, per_region=5)
+        # Region ordering follows top tested node score (HK 320 > US 280).
+        self.assertEqual(list(grouped.keys()), ["HK", "US"])
+        self.assertEqual(len(grouped["US"]), 5)
+        self.assertEqual(len(grouped["HK"]), 3)
 
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp)
@@ -234,19 +236,23 @@ class SelectNodesTests(unittest.TestCase):
             res = sn.write_outputs(
                 out_dir=out_dir,
                 ranked=nodes,
-                source_stats=[{"url": "u1", "ok": True, "parsed": 30}],
-                total_raw=30,
-                total_candidates=30,
-                total_alive=30,
+                source_stats=[{"url": "u1", "ok": True, "parsed": 11}],
+                total_raw=11,
+                total_candidates=11,
+                total_alive=11,
                 top_n=0,
                 min_speed_mbps=1.0,
                 mode="b2",
-                per_region=20,
+                per_region=5,
             )
-            self.assertEqual(len(res["region_top20"]), 25)
+            self.assertEqual(len(res["region_top5"]), 8)
             self.assertFalse((stale_dir / "OLD.txt").exists())
-            self.assertEqual(len((stale_dir / "US.txt").read_text(encoding="utf-8").splitlines()), 20)
-            self.assertEqual(len((stale_dir / "HK.txt").read_text(encoding="utf-8").splitlines()), 5)
+            us_lines = (stale_dir / "US.txt").read_text(encoding="utf-8").splitlines()
+            hk_lines = (stale_dir / "HK.txt").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(us_lines), 5)
+            self.assertEqual(len(hk_lines), 3)
+            self.assertTrue(hk_lines[0].endswith("#香港01 | HKG | 10.00MB/s"))
+            self.assertTrue(us_lines[4].endswith("#美国05 | ORD | 29.60MB/s"))
 
 
 if __name__ == "__main__":

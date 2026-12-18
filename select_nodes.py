@@ -1161,23 +1161,34 @@ def get_country_zh(country_code: str) -> str:
     return COUNTRY_TO_ZH.get(cc, cc)
 
 
-def format_endpoint(node: CandidateNode, colo_map: dict[str, str] | None = None) -> str:
-    """Format a scored node as `host:port#中文地区 | 机房 | ... | MB/s` (without runner latency)."""
+def format_endpoint(
+    node: CandidateNode,
+    colo_map: dict[str, str] | None = None,
+    region_rank: int | None = None,
+) -> str:
+    """Format a scored node as `host:port#中文地区01 | 机房 | MB/s`."""
     host = f"[{node.ip}]" if ":" in node.ip else node.ip
     colo = node.colo or "CF"
     country_code = get_node_country_code(node, colo_map)
-    parts: list[str] = []
     if country_code:
-        parts.append(get_country_zh(country_code))
-    parts.append(colo)
-    if node.isp_tags:
-        isp_str = "/".join(ISP_LABELS[k] for k in ("ct", "cu", "cmcc") if k in node.isp_tags)
-        if isp_str:
-            parts.append(isp_str)
-    if not node.is_cf:
-        parts.append("反代")
-    parts.append(f"{node.speed_mbps:.2f}MB/s")
+        country_zh = get_country_zh(country_code)
+        region_label = f"{country_zh}{region_rank:02d}" if region_rank is not None else country_zh
+        parts = [region_label, colo, f"{node.speed_mbps:.2f}MB/s"]
+    else:
+        parts = [colo, f"{node.speed_mbps:.2f}MB/s"]
     return f"{host}:{node.port}#{' | '.join(parts)}"
+
+
+def format_ranked_endpoints(nodes: list[CandidateNode], colo_map: dict[str, str] | None = None) -> list[str]:
+    """Format nodes with sequential per-region rank suffixes (01, 02, ...)."""
+    counts: dict[str, int] = {}
+    lines: list[str] = []
+    for node in nodes:
+        region_key = get_node_country_code(node, colo_map) or node.colo or "OTHER"
+        rank = counts.get(region_key, 0) + 1
+        counts[region_key] = rank
+        lines.append(format_endpoint(node, colo_map, region_rank=rank))
+    return lines
 
 
 def filter_and_select(nodes: list[CandidateNode], min_speed_mbps: float, top_n: int) -> list[CandidateNode]:
@@ -1189,10 +1200,10 @@ def filter_and_select(nodes: list[CandidateNode], min_speed_mbps: float, top_n: 
 
 def select_per_region(
     nodes: list[CandidateNode],
-    per_region: int = 20,
+    per_region: int = 5,
     colo_map: dict[str, str] | None = None,
 ) -> dict[str, list[CandidateNode]]:
-    """Group pre-ranked nodes by verified country/region code and take up to `per_region` per group."""
+    """Group pre-ranked nodes by verified country/region, take up to `per_region`, sorted by top node score."""
     grouped: dict[str, list[CandidateNode]] = {}
     for node in nodes:
         region = get_node_country_code(node, colo_map) or node.colo or "OTHER"
@@ -1202,7 +1213,7 @@ def select_per_region(
     return dict(
         sorted(
             grouped.items(),
-            key=lambda kv: (-len(kv[1]), -(kv[1][0].score if kv[1] else 0.0), kv[0]),
+            key=lambda kv: (-(kv[1][0].score if kv[1] else 0.0), kv[0]),
         )
     )
 
@@ -1217,10 +1228,10 @@ def write_outputs(
     top_n: int,
     min_speed_mbps: float,
     mode: str,
-    per_region: int = 20,
+    per_region: int = 5,
     colo_map: dict[str, str] | None = None,
 ) -> dict[str, list[CandidateNode]]:
-    """Write top20.txt, best.txt, cf.txt, proxyip.txt, ipv6.txt, region_top20.txt, regions/*.txt, and report.json."""
+    """Write top20.txt, best.txt, cf.txt, proxyip.txt, ipv6.txt, region_top5.txt, regions/*.txt, and report.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
     cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
 
@@ -1243,10 +1254,10 @@ def write_outputs(
         ("cf.txt", cf_nodes),
         ("proxyip.txt", proxy_nodes),
         ("ipv6.txt", ipv6_nodes),
-        ("region_top20.txt", region_top_nodes),
+        ("region_top5.txt", region_top_nodes),
     ):
-        content = "\n".join(format_endpoint(n, cmap) for n in items) + ("\n" if items else "")
-        (out_dir / filename).write_text(content, encoding="utf-8")
+        lines = format_ranked_endpoints(items, cmap)
+        (out_dir / filename).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     regions_dir = out_dir / "regions"
     regions_dir.mkdir(parents=True, exist_ok=True)
@@ -1254,8 +1265,8 @@ def write_outputs(
         stale.unlink()
     for region, items in region_groups.items():
         safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", region)
-        content = "\n".join(format_endpoint(n, cmap) for n in items) + ("\n" if items else "")
-        (regions_dir / f"{safe_name}.txt").write_text(content, encoding="utf-8")
+        lines = format_ranked_endpoints(items, cmap)
+        (regions_dir / f"{safe_name}.txt").write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     report = {
         "updated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1272,7 +1283,7 @@ def write_outputs(
             "selected_cf": len(cf_nodes),
             "selected_proxyip": len(proxy_nodes),
             "selected_ipv6": len(ipv6_nodes),
-            "selected_region_top20": len(region_top_nodes),
+            "selected_region_top5": len(region_top_nodes),
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },
@@ -1302,7 +1313,7 @@ def write_outputs(
         "cf": cf_nodes,
         "proxyip": proxy_nodes,
         "ipv6": ipv6_nodes,
-        "region_top20": region_top_nodes,
+        "region_top5": region_top_nodes,
     }
 
 
@@ -1312,7 +1323,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--mode", choices=("b2", "local"), default="b2")
     parser.add_argument("--top", type=int, default=0, help="Max nodes per output list (0 = all qualified)")
-    parser.add_argument("--per-region", type=int, default=20, help="Max nodes per country/region in region_top20.txt")
+    parser.add_argument("--per-region", type=int, default=5, help="Max nodes per country/region in region_top5.txt")
     parser.add_argument("--min-speed", type=float, default=0.5, help="Minimum MB/s threshold")
     parser.add_argument("--max-speedtest", type=int, default=0, help="Max Stage 1 survivors to download-test (0 = all)")
     parser.add_argument("--probe-workers", type=int, default=64)
@@ -1376,10 +1387,10 @@ def main() -> int:
         f"verified={len(alive)} measured={len(ranked)} | "
         f"top20={len(selected['top20'])} best={len(selected['best'])} "
         f"cf={len(selected['cf'])} proxyip={len(selected['proxyip'])} "
-        f"region_top20={len(selected['region_top20'])} ipv6={len(selected['ipv6'])}"
+        f"region_top5={len(selected['region_top5'])} ipv6={len(selected['ipv6'])}"
     )
-    for node in selected["top20"][:10]:
-        print(" ", format_endpoint(node, colo_map))
+    for line in format_ranked_endpoints(selected["top20"][:10], colo_map):
+        print(" ", line)
     return 0
 
 
