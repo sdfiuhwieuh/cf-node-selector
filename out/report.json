@@ -1,29 +1,29 @@
 {
-  "updated_utc": "2026-12-18T01:32:03Z",
+  "updated_utc": "2026-12-18T01:34:44Z",
   "mode": "b2",
   "summary": {
     "sources_ok": 16,
     "sources_total": 16,
-    "raw_unique_entries": 476,
-    "expanded_candidates": 575,
-    "stage1_verified": 531,
-    "stage2_measured": 89,
+    "raw_unique_entries": 453,
+    "expanded_candidates": 556,
+    "stage1_verified": 92,
+    "stage2_measured": 28,
     "selected_top20": 20,
-    "selected_best": 50,
-    "selected_cf": 50,
-    "selected_proxyip": 21,
+    "selected_best": 28,
+    "selected_cf": 0,
+    "selected_proxyip": 28,
     "selected_ipv6": 0
   },
   "sources": [
     {
-      "url": "https://bestcf.pages.dev/domain/all.txt",
-      "ok": true,
-      "parsed": 82
-    },
-    {
       "url": "https://bestcf.pages.dev/domain/qms/all.txt",
       "ok": true,
       "parsed": 7
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/all.txt",
+      "ok": true,
+      "parsed": 82
     },
     {
       "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
@@ -36,11 +36,6 @@
       "parsed": 100
     },
     {
-      "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
-      "ok": true,
-      "parsed": 15
-    },
-    {
       "url": "https://bestcf.pages.dev/uouin/all.txt",
       "ok": true,
       "parsed": 40
@@ -51,9 +46,9 @@
       "parsed": 18
     },
     {
-      "url": "https://vps789.com/openApi/cfIpTop20",
+      "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
       "ok": true,
-      "parsed": 20
+      "parsed": 15
     },
     {
       "url": "https://bestcf.pages.dev/lzj/all.txt",
@@ -63,7 +58,22 @@
     {
       "url": "https://bestcf.pages.dev/gslege/Cfxyz.txt",
       "ok": true,
-      "parsed": 10
+      "parsed": 1
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpTop20",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpApi",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6",
+      "ok": true,
+      "parsed": 20
     },
     {
       "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4",
@@ -76,19 +86,9 @@
       "parsed": 15
     },
     {
-      "url": "https://vps789.com/openApi/cfIpApi",
-      "ok": true,
-      "parsed": 20
-    },
-    {
       "url": "https://api.hostmonit.com/get_optimization_ip",
       "ok": true,
       "parsed": 15
-    },
-    {
-      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6",
-      "ok": true,
-      "parsed": 20
     },
     {
       "url": "https://api.soso.sryze.cc/AutoSubFBot.txt",
@@ -98,265 +98,224 @@
   ],
   "top_best": [
     {
-      "endpoint": "104.18.44.25:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 277.2,
-      "jitter_ms": 3.3,
-      "speed_mbps": 6.52,
-      "score": 313.28
+      "endpoint": "216.23.100.74:12000",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 626.6,
+      "jitter_ms": 2.3,
+      "speed_mbps": 2.39,
+      "score": 154.42
     },
     {
-      "endpoint": "104.18.35.5:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 288.8,
-      "jitter_ms": 7.8,
-      "speed_mbps": 5.27,
-      "score": 303.63
+      "endpoint": "166.88.99.158:8443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "KIX",
+      "isp": [],
+      "ttfb_ms": 673.9,
+      "jitter_ms": 3.1,
+      "speed_mbps": 1.99,
+      "score": 145.3
     },
     {
-      "endpoint": "172.64.150.129:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 309.8,
-      "jitter_ms": 20.9,
-      "speed_mbps": 8.01,
-      "score": 300.18
+      "endpoint": "132.145.122.153:443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 701.0,
+      "jitter_ms": 6.6,
+      "speed_mbps": 2.16,
+      "score": 140.2
     },
     {
-      "endpoint": "104.18.43.6:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 296.6,
-      "jitter_ms": 16.0,
-      "speed_mbps": 5.55,
-      "score": 299.14
+      "endpoint": "166.88.2.152:8443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "KIX",
+      "isp": [],
+      "ttfb_ms": 724.9,
+      "jitter_ms": 2.4,
+      "speed_mbps": 2.08,
+      "score": 138.4
     },
     {
-      "endpoint": "172.64.158.77:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 320.3,
-      "jitter_ms": 20.6,
-      "speed_mbps": 7.62,
-      "score": 298.29
+      "endpoint": "45.32.46.52:8443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 734.4,
+      "jitter_ms": 1.1,
+      "speed_mbps": 2.12,
+      "score": 137.75
     },
     {
-      "endpoint": "172.64.157.39:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 321.5,
-      "jitter_ms": 27.1,
-      "speed_mbps": 7.44,
-      "score": 293.69
+      "endpoint": "213.210.4.93:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 736.6,
+      "jitter_ms": 1.3,
+      "speed_mbps": 1.93,
+      "score": 136.55
     },
     {
-      "endpoint": "104.18.37.241:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 314.1,
-      "jitter_ms": 29.6,
-      "speed_mbps": 6.39,
-      "score": 290.22
+      "endpoint": "43.133.182.244:8443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 727.8,
+      "jitter_ms": 5.3,
+      "speed_mbps": 2.02,
+      "score": 136.27
     },
     {
-      "endpoint": "104.18.40.155:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 314.5,
-      "jitter_ms": 39.8,
-      "speed_mbps": 7.58,
-      "score": 289.8
+      "endpoint": "108.61.181.4:8443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 724.3,
+      "jitter_ms": 9.0,
+      "speed_mbps": 2.09,
+      "score": 135.22
     },
     {
-      "endpoint": "172.64.152.70:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 296.3,
-      "jitter_ms": 13.7,
-      "speed_mbps": 7.7,
-      "score": 289.11
+      "endpoint": "209.146.123.99:443",
+      "type": "proxyip",
+      "country": "JP",
+      "colo": "NRT",
+      "isp": [],
+      "ttfb_ms": 735.1,
+      "jitter_ms": 7.7,
+      "speed_mbps": 2.03,
+      "score": 134.01
     },
     {
-      "endpoint": "104.18.45.165:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 317.1,
-      "jitter_ms": 39.8,
-      "speed_mbps": 7.21,
-      "score": 288.65
+      "endpoint": "140.235.39.188:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 744.7,
+      "jitter_ms": 8.4,
+      "speed_mbps": 2.0,
+      "score": 132.11
     },
     {
-      "endpoint": "172.64.157.212:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 306.2,
-      "jitter_ms": 13.2,
-      "speed_mbps": 7.67,
-      "score": 288.47
+      "endpoint": "166.88.11.74:8443",
+      "type": "proxyip",
+      "country": "HK",
+      "colo": "HKG",
+      "isp": [],
+      "ttfb_ms": 753.4,
+      "jitter_ms": 2.9,
+      "speed_mbps": 1.55,
+      "score": 131.72
     },
     {
-      "endpoint": "172.64.156.130:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 285.3,
-      "jitter_ms": 12.8,
-      "speed_mbps": 7.9,
-      "score": 287.17
+      "endpoint": "152.175.37.5:443",
+      "type": "proxyip",
+      "country": "HK",
+      "colo": "HKG",
+      "isp": [],
+      "ttfb_ms": 778.9,
+      "jitter_ms": 3.4,
+      "speed_mbps": 2.32,
+      "score": 130.74
     },
     {
-      "endpoint": "172.64.156.112:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "cmcc",
-        "ct"
-      ],
-      "ttfb_ms": 297.5,
-      "jitter_ms": 2.5,
-      "speed_mbps": 7.25,
-      "score": 285.3
+      "endpoint": "85.237.206.200:2087",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 749.2,
+      "jitter_ms": 10.2,
+      "speed_mbps": 1.94,
+      "score": 130.3
     },
     {
-      "endpoint": "172.64.154.211:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "cmcc"
-      ],
-      "ttfb_ms": 294.6,
-      "jitter_ms": 11.5,
-      "speed_mbps": 7.96,
-      "score": 284.41
+      "endpoint": "35.221.213.37:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 783.8,
+      "jitter_ms": 0.9,
+      "speed_mbps": 1.93,
+      "score": 129.69
     },
     {
-      "endpoint": "104.18.42.39:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 292.5,
-      "jitter_ms": 10.8,
-      "speed_mbps": 7.66,
-      "score": 280.4
+      "endpoint": "34.81.27.246:443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 790.8,
+      "jitter_ms": 2.7,
+      "speed_mbps": 1.88,
+      "score": 127.55
     },
     {
-      "endpoint": "104.18.33.102:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 311.4,
-      "jitter_ms": 12.3,
-      "speed_mbps": 8.27,
-      "score": 279.45
+      "endpoint": "129.154.55.204:443",
+      "type": "proxyip",
+      "country": "KR",
+      "colo": "ICN",
+      "isp": [],
+      "ttfb_ms": 803.1,
+      "jitter_ms": 5.2,
+      "speed_mbps": 2.48,
+      "score": 126.83
     },
     {
-      "endpoint": "104.18.39.11:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 342.0,
-      "jitter_ms": 45.0,
-      "speed_mbps": 7.3,
-      "score": 279.34
+      "endpoint": "34.81.235.161:443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 800.1,
+      "jitter_ms": 1.0,
+      "speed_mbps": 1.75,
+      "score": 126.47
     },
     {
-      "endpoint": "172.64.146.21:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 304.3,
-      "jitter_ms": 9.9,
-      "speed_mbps": 8.08,
-      "score": 279.14
+      "endpoint": "23.27.48.235:8443",
+      "type": "proxyip",
+      "country": "HK",
+      "colo": "HKG",
+      "isp": [],
+      "ttfb_ms": 798.1,
+      "jitter_ms": 2.0,
+      "speed_mbps": 1.54,
+      "score": 125.46
     },
     {
-      "endpoint": "104.18.43.202:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 288.6,
-      "jitter_ms": 17.6,
-      "speed_mbps": 7.56,
-      "score": 278.44
+      "endpoint": "152.175.4.19:8443",
+      "type": "proxyip",
+      "country": "HK",
+      "colo": "HKG",
+      "isp": [],
+      "ttfb_ms": 857.3,
+      "jitter_ms": 5.8,
+      "speed_mbps": 1.76,
+      "score": 115.57
     },
     {
-      "endpoint": "172.64.147.110:443",
-      "type": "cf",
-      "country": "SG",
-      "colo": "SIN",
-      "isp": [
-        "ct"
-      ],
-      "ttfb_ms": 307.8,
-      "jitter_ms": 6.5,
-      "speed_mbps": 7.25,
-      "score": 277.86
+      "endpoint": "152.175.146.69:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "colo": "TPE",
+      "isp": [],
+      "ttfb_ms": 900.4,
+      "jitter_ms": 6.2,
+      "speed_mbps": 1.62,
+      "score": 108.34
     }
   ]
 }
