@@ -173,6 +173,46 @@ class SelectNodesTests(unittest.TestCase):
         all_qualified = sn.filter_and_select(many, min_speed_mbps=2.0, top_n=0)
         self.assertEqual(len(all_qualified), 14)
 
+    def test_per_region_selection_and_files(self) -> None:
+        self.assertEqual(sn.COLO_TO_COUNTRY["CMH"], "US")
+        self.assertEqual(sn.COLO_TO_COUNTRY["DUB"], "IE")
+        self.assertEqual(sn.COLO_TO_COUNTRY["HAM"], "DE")
+        self.assertEqual(sn.COLO_TO_COUNTRY["VIE"], "AT")
+
+        nodes = [
+            sn.CandidateNode(f"104.16.1.{i}", 443, True, ttfb_ms=50, colo="ORD", speed_mbps=30.0 - i * 0.1, score=300.0 - i)
+            for i in range(25)
+        ] + [
+            sn.CandidateNode(f"152.175.37.{i}", 443, False, ttfb_ms=200, colo="HKG", speed_mbps=10.0, score=250.0 - i)
+            for i in range(5)
+        ]
+        grouped = sn.select_per_region(nodes, per_region=20)
+        self.assertEqual(len(grouped["US"]), 20)
+        self.assertEqual(len(grouped["HK"]), 5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            stale_dir = out_dir / "regions"
+            stale_dir.mkdir()
+            (stale_dir / "OLD.txt").write_text("stale\n", encoding="utf-8")
+
+            res = sn.write_outputs(
+                out_dir=out_dir,
+                ranked=nodes,
+                source_stats=[{"url": "u1", "ok": True, "parsed": 30}],
+                total_raw=30,
+                total_candidates=30,
+                total_alive=30,
+                top_n=0,
+                min_speed_mbps=1.0,
+                mode="b2",
+                per_region=20,
+            )
+            self.assertEqual(len(res["region_top20"]), 25)
+            self.assertFalse((stale_dir / "OLD.txt").exists())
+            self.assertEqual(len((stale_dir / "US.txt").read_text(encoding="utf-8").splitlines()), 20)
+            self.assertEqual(len((stale_dir / "HK.txt").read_text(encoding="utf-8").splitlines()), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

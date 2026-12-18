@@ -7,6 +7,8 @@
 运行后会在 `out/` 生成以下清单（可直接通过 GitHub Raw 地址喂给 `edgetunnel` 的 `ADDAPI` / `PROXYIP` 或 Mihomo/Sing-box）：
 
 - `out/top20.txt`：全量精选 Top 20（极简高频）
+- `out/region_top20.txt`：每个国家/地区取前 20（不足 20 则全部保留）的合并列表
+- `out/regions/<国家代码>.txt`：按国家/地区拆分的独立 Top 20 订阅文件（如 `US.txt`、`HK.txt`、`JP.txt`、`SG.txt` 等）
 - `out/best.txt`：全量测速合格节点总榜（CF + 反代混合，按综合分降序）
 - `out/cf.txt`：纯 Cloudflare 官方 / 优选域名全量合格节点
 - `out/proxyip.txt`：非 CF ASN 反代 IP 全量合格节点（支持 `8443` / `40867` 等自定义端口，可直接作为 `PROXYIP`）
