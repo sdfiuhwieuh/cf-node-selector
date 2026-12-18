@@ -165,6 +165,14 @@ class SelectNodesTests(unittest.TestCase):
             self.assertIn("[2606:4700::1]:443#SG | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
             self.assertIn("反代", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
 
+        # Verify top_n=0 retains all nodes meeting min_speed_mbps when >=10 qualify.
+        many = [
+            sn.CandidateNode(f"104.16.1.{i}", 443, True, ttfb_ms=50, colo="SJC", speed_mbps=float(i))
+            for i in range(1, 16)
+        ]
+        all_qualified = sn.filter_and_select(many, min_speed_mbps=2.0, top_n=0)
+        self.assertEqual(len(all_qualified), 14)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,9 +7,9 @@
 运行后会在 `out/` 生成以下清单（可直接通过 GitHub Raw 地址喂给 `edgetunnel` 的 `ADDAPI` / `PROXYIP` 或 Mihomo/Sing-box）：
 
 - `out/top20.txt`：全量精选 Top 20（极简高频）
-- `out/best.txt`：全量精选 Top 50（CF + 反代混合）
-- `out/cf.txt`：纯 Cloudflare 官方 / 优选域名解析节点 Top 50
-- `out/proxyip.txt`：非 CF ASN 反代 IP（支持 `8443` / `40867` 等自定义端口，可直接作为 `PROXYIP`）
+- `out/best.txt`：全量测速合格节点总榜（CF + 反代混合，按综合分降序）
+- `out/cf.txt`：纯 Cloudflare 官方 / 优选域名全量合格节点
+- `out/proxyip.txt`：非 CF ASN 反代 IP 全量合格节点（支持 `8443` / `40867` 等自定义端口，可直接作为 `PROXYIP`）
 - `out/ipv6.txt`：IPv6 优选节点（在支持 IPv6 的 Runner/本机环境自动产出）
 - `out/report.json`：来源状态与 Top 20 详细实测数据（含国家代码、平均延迟、抖动与速率）
 
@@ -18,7 +18,7 @@
 1. **一手 API + 聚合源直连**：支持 `vps789` / `wetest` / `hostmonit`（含 `post|URL|JSON`）一手 JSON API 与纯文本源，剔除广告占位行与 `\u200b` 零宽字符。
 2. **国内 DoH 展开**：通过阿里 DoH (`dns.alidns.com`) 配合运营商 EDNS 展开域名，减少海外 Runner DNS 偏差。
 3. **严格反代验真 + 3 轮抖动采集**：Stage 1 校验 `Server: cloudflare`、`CF-RAY`、`visit_scheme=https`、`tls!=off`、`kex!=none`、`uag` 一致性且 `trace.ip != 本机公网 IP`，对存活节点连续采 3 轮计算平均 TTFB 与抖动标准差 `±jitter`。
-4. **单并发真实带宽测速**：Stage 2 默认 `dl-workers=1`，优先调用 `curl --http2 --resolve --noproxy *`（自动降级回 Python TLS socket），避免并发抢占带宽，并为 ProxyIP 保留独立压测配额。
+4. **全量真实带宽测速**：Stage 2 默认 `max-speedtest=0`（对 Stage 1 全部验真存活节点跑测速）、`dl-workers=2`，优先调用 `curl --http2 --resolve --noproxy *`（自动降级回 Python TLS socket），并将所有达标节点全量输出。
 5. **标准国家代码映射**：将 `colo`（如 `HKG` / `NRT` / `SIN` / `SJC`）映射为 `HK` / `JP` / `SG` / `US` 两位代码并保留原机房码，兼顾客户端区域 `url-test` 分组与 `edgetunnel` 质量分解析。
 
 ## 本地运行与测试
@@ -27,13 +27,13 @@
 
 ```bash
 python -m unittest discover -s tests -v
-python select_nodes.py --mode b2 --top 50
+python select_nodes.py --mode b2
 ```
 
 在本地电脑或亚太/国内探针机上按本机真实延迟与带宽排序时，可切到 `local` 模式：
 
 ```bash
-python select_nodes.py --mode local --top 50
+python select_nodes.py --mode local
 ```
 
 ## 定时自动化

@@ -14,9 +14,9 @@ on:
           - b2
           - local
       top:
-        description: "Max nodes per output list"
+        description: "Max nodes per output list (0 = all qualified)"
         required: false
-        default: "50"
+        default: "0"
         type: string
 
 permissions:
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   select:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,7 +46,7 @@ jobs:
         run: |
           python select_nodes.py \
             --mode "${{ inputs.mode || 'b2' }}" \
-            --top "${{ inputs.top || '50' }}"
+            --top "${{ inputs.top || '0' }}"
 
       - name: Commit updated lists
         run: |
