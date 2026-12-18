@@ -92,7 +92,11 @@ APAC_OTHER_COLOS = frozenset({"SYD", "MEL", "KUL", "BKK", "MNL", "CGK", "DEL", "
 
 ISP_ECS = {"ct": "113.108.0.0/16", "cu": "221.13.0.0/16", "cmcc": "221.179.0.0/16"}
 ISP_LABELS = {"ct": "电信", "cu": "联通", "cmcc": "移动"}
-ISP_CODE_ALIASES = {"ct": "ct", "dx": "ct", "cu": "cu", "lt": "cu", "cm": "cmcc", "cmcc": "cmcc", "yd": "cmcc"}
+ISP_CODE_ALIASES = {
+    "ct": "ct", "dx": "ct", "dianxin": "ct",
+    "cu": "cu", "lt": "cu", "liantong": "cu",
+    "cm": "cmcc", "cmcc": "cmcc", "yd": "cmcc", "yidong": "cmcc",
+}
 
 
 @dataclass(frozen=True)
@@ -324,6 +328,8 @@ def parse_json_entries(text: str) -> list[RawEntry]:
     elif isinstance(payload, dict):
         buckets = []
         container = payload.get("data") if "data" in payload else payload.get("info")
+        if container is None and isinstance(payload.get("Cf"), dict):
+            container = payload["Cf"].get("result")
         if isinstance(container, dict):
             for key, val in container.items():
                 if isinstance(val, list):
@@ -342,6 +348,8 @@ def parse_json_entries(text: str) -> list[RawEntry]:
         for item in items:
             if isinstance(item, str):
                 entry = parse_line(item)
+                if entry and default_isp:
+                    entry.isp_tags |= default_isp
             elif isinstance(item, dict):
                 entry = _parse_json_item(item, default_isp)
             else:
@@ -414,7 +422,7 @@ def fetch_and_merge_sources(specs: list[SourceSpec], timeout: float = 15.0) -> t
     merged: dict[tuple[str, int], RawEntry] = {}
     source_stats: list[dict] = []
 
-    pool = ThreadPoolExecutor(max_workers=min(10, max(1, len(specs))))
+    pool = ThreadPoolExecutor(max_workers=min(16, max(1, len(specs))))
     try:
         future_map = {pool.submit(fetch_source_text, s, timeout): s for s in specs}
         for fut in as_completed(future_map):
@@ -1186,9 +1194,9 @@ def main() -> int:
     parser.add_argument("--per-region", type=int, default=20, help="Max nodes per country/region in region_top20.txt")
     parser.add_argument("--min-speed", type=float, default=0.5, help="Minimum MB/s threshold")
     parser.add_argument("--max-speedtest", type=int, default=0, help="Max Stage 1 survivors to download-test (0 = all)")
-    parser.add_argument("--probe-workers", type=int, default=48)
+    parser.add_argument("--probe-workers", type=int, default=64)
     parser.add_argument("--probe-rounds", type=int, default=3, help="Trace verification rounds for jitter")
-    parser.add_argument("--dl-workers", type=int, default=2, help="Download concurrency")
+    parser.add_argument("--dl-workers", type=int, default=3, help="Download concurrency")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     parser.add_argument("--dl-bytes", type=int, default=3_000_000)
     parser.add_argument("--max-dl-sec", type=float, default=2.5)

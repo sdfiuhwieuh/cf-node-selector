@@ -67,6 +67,23 @@ class SelectNodesTests(unittest.TestCase):
         self.assertEqual(hm_entries[0].upstream_ms, 146.0)
         self.assertEqual(hm_entries[0].upstream_mbps, 2.0)
 
+        faas_json = json.dumps({
+            "Cf": {
+                "result": {
+                    "dianxin": ["172.64.53.176"],
+                    "liantong": ["172.64.52.20"],
+                    "yidong": ["172.64.229.80"],
+                    "default": ["172.67.70.92"],
+                }
+            }
+        })
+        faas_entries = sn.parse_response_entries(faas_json)
+        self.assertEqual(len(faas_entries), 4)
+        self.assertEqual(faas_entries[0].isp_tags, {"ct"})
+        self.assertEqual(faas_entries[1].isp_tags, {"cu"})
+        self.assertEqual(faas_entries[2].isp_tags, {"cmcc"})
+        self.assertEqual(faas_entries[3].isp_tags, set())
+
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "sources.txt"
             src.write_text(
