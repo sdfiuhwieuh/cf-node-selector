@@ -1328,7 +1328,7 @@ def main() -> int:
     parser.add_argument("--max-speedtest", type=int, default=0, help="Max Stage 1 survivors to download-test (0 = all)")
     parser.add_argument("--probe-workers", type=int, default=64)
     parser.add_argument("--probe-rounds", type=int, default=3, help="Trace verification rounds for jitter")
-    parser.add_argument("--dl-workers", type=int, default=3, help="Download concurrency")
+    parser.add_argument("--dl-workers", type=int, default=5, help="Download concurrency")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     parser.add_argument("--dl-bytes", type=int, default=3_000_000)
     parser.add_argument("--max-dl-sec", type=float, default=2.5)

@@ -20,7 +20,7 @@
 1. **一手 API + 聚合源直连**：支持 `vps789` / `wetest` / `hostmonit`（含 `post|URL|JSON`）一手 JSON API 与纯文本源，剔除广告占位行与 `\u200b` 零宽字符。
 2. **国内 DoH 展开**：通过阿里 DoH (`dns.alidns.com`) 配合运营商 EDNS 展开域名，减少海外 Runner DNS 偏差。
 3. **严格反代验真 + 3 轮抖动采集**：Stage 1 校验 `Server: cloudflare`、`CF-RAY`、`visit_scheme=https`、`tls!=off`、`kex!=none`、`uag` 一致性且 `trace.ip != 本机公网 IP`，对存活节点连续采 3 轮计算平均 TTFB 与抖动标准差 `±jitter`。
-4. **全量真实带宽测速**：Stage 2 默认 `max-speedtest=0`（对 Stage 1 全部验真存活节点跑测速）、`dl-workers=2`，优先调用 `curl --http2 --resolve --noproxy *`（自动降级回 Python TLS socket），并将所有达标节点全量输出。
+4. **全量真实带宽测速**：Stage 2 默认 `max-speedtest=0`（对 Stage 1 全部验真存活节点跑测速）、`dl-workers=5`，优先调用 `curl --http2 --resolve --noproxy *`（自动降级回 Python TLS socket），并将所有达标节点全量输出。
 5. **真实地区校验与统一输出格式**：动态加载 Cloudflare 官方 310 个 PoP 机房表（`speed.cloudflare.com/locations`）+ 内置遗留码回退，并通过 `ip-api.com/batch` 校验非 CF 反代 IP 真实所在国家，所有文本节点统一按 `ip:port#中文地区01 | 机房 | 速度` 输出（如 `103.160.180.30:8443#台湾01 | HKG | 2.06MB/s`）。
 
 ## 本地运行与测试
