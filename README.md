@@ -40,4 +40,4 @@ python select_nodes.py --mode local
 
 ## 定时自动化
 
-`.github/workflows/select.yml` 默认每 6 小时运行一次并自动提交 `out/`，也支持在 GitHub Actions 页面手动 `Run workflow` 触发。若后续接入本地或亚太自建 Runner，只需把 `runs-on: ubuntu-latest` 改为 `self-hosted` 并将 `--mode` 设为 `local`。
+`.github/workflows/select.yml` 默认每 45 分钟运行一次（4 条 cron 组成 3 小时循环）并自动提交 `out/`，也支持在 GitHub Actions 页面手动 `Run workflow` 触发。若后续接入本地或亚太自建 Runner，只需把 `runs-on: ubuntu-latest` 改为 `self-hosted` 并将 `--mode` 设为 `local`。
