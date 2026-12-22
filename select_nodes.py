@@ -1198,24 +1198,67 @@ def filter_and_select(nodes: list[CandidateNode], min_speed_mbps: float, top_n: 
     return pool[:top_n] if top_n > 0 else pool
 
 
+ASIA_PRIORITY_REGIONS = ("HK", "TW", "JP", "KR", "SG")
+ASIA_ALLOWED_COLOS = {
+    "HK": {"HKG", "MFM"},
+    "TW": {"TPE", "KHH"},
+    "JP": {"NRT", "KIX", "FUK", "OKA"},
+    "KR": {"ICN", "PUS"},
+    "SG": {"SIN", "KUL"},
+}
+US_WEST_COLOS = {"SJC", "LAX", "SEA", "SFO", "PAO", "PDX", "SAN"}
+
+
 def select_per_region(
     nodes: list[CandidateNode],
     per_region: int = 5,
     colo_map: dict[str, str] | None = None,
 ) -> dict[str, list[CandidateNode]]:
-    """Group pre-ranked nodes by verified country/region, take up to `per_region`, sorted by top node score."""
+    """Group pre-ranked nodes by verified country/region, prioritizing East/SE Asia ahead of remote regions."""
     grouped: dict[str, list[CandidateNode]] = {}
     for node in nodes:
         region = get_node_country_code(node, colo_map) or node.colo or "OTHER"
         bucket = grouped.setdefault(region, [])
         if per_region <= 0 or len(bucket) < per_region:
             bucket.append(node)
+    priority_idx = {cc: i for i, cc in enumerate(ASIA_PRIORITY_REGIONS)}
     return dict(
         sorted(
             grouped.items(),
-            key=lambda kv: (-(kv[1][0].score if kv[1] else 0.0), kv[0]),
+            key=lambda kv: (
+                0 if kv[0] in priority_idx else 1,
+                priority_idx.get(kv[0], 0),
+                -(kv[1][0].score if kv[1] else 0.0),
+                kv[0],
+            ),
         )
     )
+
+
+def select_asia_usw_443(
+    nodes: list[CandidateNode],
+    per_region: int = 5,
+    colo_map: dict[str, str] | None = None,
+) -> list[CandidateNode]:
+    """Select clean port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus US-West (SJC/LAX/SEA/SFO...)."""
+    buckets: dict[str, list[CandidateNode]] = {cc: [] for cc in ASIA_PRIORITY_REGIONS}
+    us_west: list[CandidateNode] = []
+    for node in nodes:
+        if node.port != 443:
+            continue
+        cc = get_node_country_code(node, colo_map)
+        colo = node.colo.upper().strip()
+        if cc in ASIA_ALLOWED_COLOS and colo in ASIA_ALLOWED_COLOS[cc]:
+            if per_region <= 0 or len(buckets[cc]) < per_region:
+                buckets[cc].append(node)
+        elif cc == "US" and colo in US_WEST_COLOS:
+            if per_region <= 0 or len(us_west) < per_region:
+                us_west.append(node)
+    out: list[CandidateNode] = []
+    for cc in ASIA_PRIORITY_REGIONS:
+        out.extend(buckets[cc])
+    out.extend(us_west)
+    return out
 
 
 def write_outputs(
@@ -1241,12 +1284,14 @@ def write_outputs(
     proxy_nodes = filter_and_select([n for n in ranked if not n.is_cf], min_speed_mbps=min_speed_mbps, top_n=top_n)
     ipv6_nodes = filter_and_select([n for n in ranked if ":" in n.ip], min_speed_mbps=min_speed_mbps, top_n=top_n)
 
+    qualified_all = filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=0)
     region_groups = select_per_region(
-        filter_and_select(ranked, min_speed_mbps=min_speed_mbps, top_n=0),
+        qualified_all,
         per_region=per_region,
         colo_map=cmap,
     )
     region_top_nodes = [n for items in region_groups.values() for n in items]
+    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=per_region, colo_map=cmap)
 
     for filename, items in (
         ("top20.txt", top20_nodes),
@@ -1255,6 +1300,7 @@ def write_outputs(
         ("proxyip.txt", proxy_nodes),
         ("ipv6.txt", ipv6_nodes),
         ("region_top5.txt", region_top_nodes),
+        ("asia_443.txt", asia_443_nodes),
     ):
         lines = format_ranked_endpoints(items, cmap)
         (out_dir / filename).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
@@ -1284,6 +1330,7 @@ def write_outputs(
             "selected_proxyip": len(proxy_nodes),
             "selected_ipv6": len(ipv6_nodes),
             "selected_region_top5": len(region_top_nodes),
+            "selected_asia_443": len(asia_443_nodes),
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },
@@ -1314,6 +1361,7 @@ def write_outputs(
         "proxyip": proxy_nodes,
         "ipv6": ipv6_nodes,
         "region_top5": region_top_nodes,
+        "asia_443": asia_443_nodes,
     }
 
 
@@ -1387,7 +1435,7 @@ def main() -> int:
         f"verified={len(alive)} measured={len(ranked)} | "
         f"top20={len(selected['top20'])} best={len(selected['best'])} "
         f"cf={len(selected['cf'])} proxyip={len(selected['proxyip'])} "
-        f"region_top5={len(selected['region_top5'])} ipv6={len(selected['ipv6'])}"
+        f"region_top5={len(selected['region_top5'])} asia_443={len(selected['asia_443'])} ipv6={len(selected['ipv6'])}"
     )
     for line in format_ranked_endpoints(selected["top20"][:10], colo_map):
         print(" ", line)

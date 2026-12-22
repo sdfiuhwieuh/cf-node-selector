@@ -7,7 +7,8 @@
 运行后会在 `out/` 生成以下清单（可直接通过 GitHub Raw 地址喂给 `edgetunnel` 的 `ADDAPI` / `PROXYIP` 或 Mihomo/Sing-box）：
 
 - `out/top20.txt`：全量精选 Top 20（极简高频）
-- `out/region_top5.txt`：每个国家/地区按测试排名取前 5（不足 5 则全部保留）的合并列表
+- `out/asia_443.txt`：精简高可用池——仅 `443` 端口、亚太 `HK/TW/JP/KR/SG`（校验真实 PoP 匹配，剔除绕美 `IAD/LAX` 伪亚太）+ 美西（`SJC/LAX/SEA/SFO` 等），每区前 5
+- `out/region_top5.txt`：每个国家/地区按测试排名取前 5（`HK/TW/JP/KR/SG` 置顶，其余按实测分排序）的合并列表
 - `out/regions/<国家代码>.txt`：按国家/地区拆分的独立 Top 5 订阅文件（如 `US.txt`、`HK.txt`、`JP.txt`、`SG.txt` 等）
 - `out/best.txt`：全量测速合格节点总榜（CF + 反代混合，按综合分降序）
 - `out/cf.txt`：纯 Cloudflare 官方 / 优选域名全量合格节点

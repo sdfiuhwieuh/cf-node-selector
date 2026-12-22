@@ -254,6 +254,32 @@ class SelectNodesTests(unittest.TestCase):
             self.assertTrue(hk_lines[0].endswith("#香港01 | HKG | 10.00MB/s"))
             self.assertTrue(us_lines[4].endswith("#美国05 | ORD | 29.60MB/s"))
 
+    def test_asia_usw_443_and_region_priority(self) -> None:
+        nodes = [
+            sn.CandidateNode("172.64.1.1", 443, True, colo="IAD", speed_mbps=140.0, score=500.0),   # US East -> excluded
+            sn.CandidateNode("43.174.1.1", 443, False, colo="IAD", ip_country="SG", speed_mbps=120.0, score=480.0),  # fake SG via IAD -> excluded
+            sn.CandidateNode("104.248.1.1", 443, False, colo="SIN", ip_country="SG", speed_mbps=2.0, score=200.0),   # real SG 443 -> kept
+            sn.CandidateNode("166.88.1.1", 8443, False, colo="HKG", ip_country="HK", speed_mbps=3.0, score=220.0),   # non-443 -> excluded
+            sn.CandidateNode("103.97.1.1", 443, False, colo="HKG", ip_country="HK", speed_mbps=2.5, score=210.0),    # real HK 443 -> kept
+            sn.CandidateNode("43.170.1.1", 443, False, colo="NRT", ip_country="JP", speed_mbps=2.8, score=205.0),    # real JP 443 -> kept
+            sn.CandidateNode("104.16.2.1", 443, True, colo="SJC", speed_mbps=15.0, score=310.0),   # US-West 443 -> kept
+            sn.CandidateNode("104.16.2.2", 8443, True, colo="LAX", speed_mbps=12.0, score=300.0),  # US-West 8443 -> excluded
+            sn.CandidateNode("147.78.1.1", 443, False, colo="DXB", ip_country="AE", speed_mbps=1.9, score=250.0),    # AE -> excluded
+        ]
+        grouped = sn.select_per_region(nodes, per_region=5)
+        self.assertEqual(list(grouped.keys())[:3], ["HK", "JP", "SG"])
+
+        picked = sn.select_asia_usw_443(nodes, per_region=5)
+        self.assertEqual(
+            [(n.ip, n.colo) for n in picked],
+            [
+                ("103.97.1.1", "HKG"),
+                ("43.170.1.1", "NRT"),
+                ("104.248.1.1", "SIN"),
+                ("104.16.2.1", "SJC"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
