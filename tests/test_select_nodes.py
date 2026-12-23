@@ -432,25 +432,47 @@ class SelectNodesTests(unittest.TestCase):
             self.assertIn("43.174.192.1:443", loaded)
             self.assertNotIn("9.9.9.9:443", loaded)
 
-        # 3 SG nodes on AS45102 + 1 SG on AS132203 + 1 CF SIN (must be skipped for SG)
+        # HK: 1 passing, 1 CF (excluded), 1 failed on 1 ISP, 1 with high ttfb (>300ms), 1 with only 1 probe -> only 1 emitted (no padding).
+        # SG: 3 on AS45102 + 1 on AS132203 -> Pass 1 caps AS45102 at 2 and picks AS132203 ahead of 3rd AS45102.
+        # US: med=240/worst=320 passes US threshold (260/350) even though it would fail Asia threshold (220/300).
         nodes = [
             sn.CandidateNode("43.174.192.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=110),
             sn.CandidateNode("43.174.193.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=100),
             sn.CandidateNode("43.174.195.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=105),
             sn.CandidateNode("104.234.174.130", 443, False, ip_country="SG", asn="AS132203", clean_score=90, ttfb_ms=120),
-            sn.CandidateNode("172.64.155.159", 443, True, colo="SIN", asn="AS13335", clean_score=40),
-            sn.CandidateNode("47.86.176.143", 443, False, ip_country="HK", asn="AS45102", clean_score=90, ttfb_ms=80),
+            sn.CandidateNode("172.64.154.246", 443, True, colo="HKG", asn="AS13335", clean_score=40),
+            sn.CandidateNode("47.86.176.143", 443, False, ip_country="HK", asn="AS132203", clean_score=90, ttfb_ms=80),
+            sn.CandidateNode("188.253.6.249", 443, False, ip_country="HK", asn="AS38136", clean_score=90, ttfb_ms=90),
+            sn.CandidateNode("103.247.28.203", 443, False, ip_country="HK", asn="AS967", clean_score=90, ttfb_ms=95),
+            sn.CandidateNode("198.51.100.10", 443, False, ip_country="HK", asn="AS1234", clean_score=90, ttfb_ms=100),
+            sn.CandidateNode("192.220.64.171", 443, False, ip_country="US", asn="AS2914", clean_score=100, ttfb_ms=180),
         ]
         cn_stats = {
-            ("43.174.192.1", "ct"): {"tcp_ms": 95.0, "tls_ms": 100.0, "colo": "SIN"},
-            ("43.174.193.1", "ct"): {"tcp_ms": 80.0, "tls_ms": 85.0, "colo": "SIN"},
-            ("43.174.195.1", "ct"): {"tcp_ms": 82.0, "tls_ms": 88.0, "colo": "SIN"},
-            ("104.234.174.130", "ct"): {"tcp_ms": 92.0, "tls_ms": 98.0, "colo": "SIN"},
-            ("172.64.155.159", "ct"): {"tcp_ms": 60.0, "tls_ms": 65.0, "colo": "SIN"},
-            ("47.86.176.143", "ct"): {"tcp_ms": 48.0, "tls_ms": 50.0, "colo": "HKG"},
+            ("43.174.192.1", "ct"): {"tcp_ms": 95.0, "tls_ms": 100.0, "ttfb_ms": 98.0, "colo": "SIN"},
+            ("43.174.192.1", "cu"): {"tcp_ms": 110.0, "tls_ms": 115.0, "ttfb_ms": 112.0, "colo": "SIN"},
+            ("43.174.193.1", "ct"): {"tcp_ms": 80.0, "tls_ms": 85.0, "ttfb_ms": 84.0, "colo": "SIN"},
+            ("43.174.193.1", "cu"): {"tcp_ms": 88.0, "tls_ms": 92.0, "ttfb_ms": 90.0, "colo": "SIN"},
+            ("43.174.195.1", "ct"): {"tcp_ms": 82.0, "tls_ms": 88.0, "ttfb_ms": 86.0, "colo": "SIN"},
+            ("43.174.195.1", "cu"): {"tcp_ms": 90.0, "tls_ms": 95.0, "ttfb_ms": 92.0, "colo": "SIN"},
+            ("104.234.174.130", "ct"): {"tcp_ms": 92.0, "tls_ms": 98.0, "ttfb_ms": 96.0, "colo": "SIN"},
+            ("104.234.174.130", "cmcc"): {"tcp_ms": 100.0, "tls_ms": 104.0, "ttfb_ms": 102.0, "colo": "SIN"},
+            ("172.64.154.246", "ct"): {"tcp_ms": 40.0, "tls_ms": 45.0, "ttfb_ms": 42.0, "colo": "HKG"},
+            ("172.64.154.246", "cmcc"): {"tcp_ms": 45.0, "tls_ms": 48.0, "ttfb_ms": 46.0, "colo": "HKG"},
+            ("47.86.176.143", "ct"): {"tcp_ms": 48.0, "tls_ms": 50.0, "ttfb_ms": 52.0, "colo": "HKG"},
+            ("47.86.176.143", "cmcc"): {"tcp_ms": 55.0, "tls_ms": 58.0, "ttfb_ms": 60.0, "colo": "HKG"},
+            ("188.253.6.249", "ct"): {"tcp_ms": 60.0, "tls_ms": 65.0, "ttfb_ms": 62.0, "colo": "HKG"},
+            ("188.253.6.249", "cu"): {"tcp_ms": 65.0, "tls_ms": 70.0, "ttfb_ms": 68.0, "colo": "HKG"},
+            ("188.253.6.249", "cmcc"): {"failed": True, "tcp_ms": 0.0, "tls_ms": 0.0, "ttfb_ms": 0.0, "colo": ""},
+            ("103.247.28.203", "ct"): {"tcp_ms": 100.0, "tls_ms": 110.0, "ttfb_ms": 340.0, "colo": "HKG"},
+            ("103.247.28.203", "cu"): {"tcp_ms": 110.0, "tls_ms": 120.0, "ttfb_ms": 125.0, "colo": "HKG"},
+            ("103.247.28.203", "cmcc"): {"tcp_ms": 115.0, "tls_ms": 120.0, "ttfb_ms": 130.0, "colo": "HKG"},
+            ("198.51.100.10", "ct"): {"tcp_ms": 55.0, "tls_ms": 60.0, "ttfb_ms": 58.0, "colo": "HKG"},
+            ("192.220.64.171", "ct"): {"tcp_ms": 200.0, "tls_ms": 210.0, "ttfb_ms": 220.0, "colo": "LAX"},
+            ("192.220.64.171", "cu"): {"tcp_ms": 230.0, "tls_ms": 235.0, "ttfb_ms": 240.0, "colo": "LAX"},
+            ("192.220.64.171", "cmcc"): {"tcp_ms": 250.0, "tls_ms": 260.0, "ttfb_ms": 320.0, "colo": "LAX"},
         }
-        items, _ = sn.build_regions_best(
-            nodes, cn_stats, loaded, regions=("HK", "SG"), per_region=3, max_per_asn=2, measure_fn=lambda ip, isps: ({}, False)
+        items, _, rb_stats = sn.build_regions_best(
+            nodes, cn_stats, loaded, regions=("HK", "SG", "US"), per_region=3, max_per_asn=2, measure_fn=lambda ip, isps: ({}, False)
         )
         lines = sn.format_regions_best(items)
         self.assertEqual(
@@ -460,11 +482,45 @@ class SelectNodesTests(unittest.TestCase):
                 "43.174.192.1:443#新加坡01",     # streak=4 promoted ahead of streak=0
                 "43.174.193.1:443#新加坡02",     # 2nd AS45102 allowed (faster than .195.1)
                 "104.234.174.130:443#新加坡03",  # AS132203 picked ahead of 3rd AS45102
+                "192.220.64.171:443#美国01",
             ],
         )
+        self.assertEqual(rb_stats["HK"]["candidates"], 4)  # CF excluded
+        self.assertEqual(rb_stats["HK"]["selected"], 1)
+        self.assertEqual(rb_stats["HK"]["dropped"]["isp_failed"], 1)
+        self.assertEqual(rb_stats["HK"]["dropped"]["high_worst"], 1)
+        self.assertEqual(rb_stats["HK"]["dropped"]["insufficient_probes"], 1)
+
+        # Pass 2 fills from remaining verified passing nodes even if same ASN.
+        sg_only, _, _ = sn.build_regions_best(
+            nodes, cn_stats, loaded, regions=("SG",), per_region=4, max_per_asn=2, measure_fn=lambda ip, isps: ({}, False)
+        )
+        self.assertEqual(len(sg_only), 4)
+
         updated = sn.update_ip_history(loaded, nodes, cn_stats)
         self.assertEqual(updated["43.174.192.1:443"]["streak"], 5)
         self.assertEqual(updated["47.86.176.143:443"]["streak"], 1)
+
+    def test_regions_best_round_robin_budget(self) -> None:
+        nodes = [
+            sn.CandidateNode(f"203.0.113.{i}", 443, False, ip_country="HK", asn=f"AS{i}", ttfb_ms=50 + i)
+            for i in range(1, 5)
+        ] + [
+            sn.CandidateNode(f"198.51.100.{i}", 443, False, ip_country="US", asn=f"AS{100 + i}", ttfb_ms=100 + i)
+            for i in range(1, 5)
+        ]
+        probed_ips: list[str] = []
+
+        def fake_probe(ip: str, isps: list[str]):
+            probed_ips.append(ip)
+            return {isp: {"tcp_ms": 80.0, "tls_ms": 90.0, "ttfb_ms": 85.0, "colo": "HKG"} for isp in isps}, False
+
+        # Budget for 2 nodes (6 probes): round-robin must probe 1 HK and 1 US instead of 2 HK and 0 US.
+        _, sent, _ = sn.build_regions_best(
+            nodes, {}, {}, regions=("HK", "US"), max_probe_per_region=4, max_extra_probes=6, measure_fn=fake_probe
+        )
+        self.assertEqual(sent, 6)
+        self.assertEqual(set(probed_ips), {"203.0.113.1", "198.51.100.1"})
 
 
 if __name__ == "__main__":
