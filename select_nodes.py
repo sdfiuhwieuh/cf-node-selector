@@ -120,7 +120,15 @@ COUNTRY_TO_ZH = {
 }
 
 APAC_TIER1_COLOS = frozenset({"HKG", "MFM", "TPE", "KHH", "NRT", "KIX", "ICN", "SIN"})
-US_WEST_COLOS = frozenset({"SJC", "LAX", "SEA", "PAO", "SFO"})
+US_WEST_COLOS = frozenset({"SJC", "LAX", "SEA", "PAO", "SFO", "PDX", "SAN"})
+
+HOSTING_ORG_KEYWORDS = (
+    "AMAZON", "AWS", "GOOGLE", "MICROSOFT", "AZURE", "ORACLE", "DIGITALOCEAN",
+    "LINODE", "AKAMAI", "VULTR", "HETZNER", "OVH", "CHOOPA", "CONTABO", "CLOUVIDER",
+    "ALIBABA", "ALIYUN", "TENCENT", "HUAWEI", "LEASEWEB", "M247", "DATACENTER",
+    "DATA CENTER", "HOSTING", "VPS", "COLOCATION", "CLOUDFLARE", "SAKURA",
+    "CONOHA", "GMO INTERNET", "XSERVER", "KAGOYA", "NTT PC", "ARTERIA", "VECTANT",
+)
 APAC_OTHER_COLOS = frozenset({"SYD", "MEL", "KUL", "BKK", "MNL", "CGK", "DEL", "BOM", "MAA", "SGN", "HAN"})
 
 ISP_ECS = {"ct": "113.108.0.0/16", "cu": "221.13.0.0/16", "cmcc": "221.179.0.0/16"}
@@ -168,6 +176,7 @@ class CandidateNode:
     jitter_ms: float = 0.0
     colo: str = ""
     ip_country: str = ""
+    clean_score: int | None = None
     speed_mbps: float = 0.0
     dl_bytes: int = 0
     score: float = 0.0
@@ -1002,27 +1011,48 @@ def colo_bonus(colo: str) -> float:
     return 0.0
 
 
+def compute_clean_score(ipa_row: dict | None, is_cf: bool = False) -> int | None:
+    """Estimate IP purity score (0-100) from ip-api.com batch metadata; official CF Anycast is scored distinctly."""
+    if is_cf:
+        return 40
+    if not isinstance(ipa_row, dict) or ipa_row.get("status") != "success":
+        return None
+    risk = 0
+    proxy = ipa_row.get("proxy") is True
+    hosting = ipa_row.get("hosting") is True
+    mobile = ipa_row.get("mobile") is True
+    org_text = " ".join(str(ipa_row.get(k) or "") for k in ("isp", "org", "as", "asname")).upper()
+    is_hosting_org = any(k in org_text for k in HOSTING_ORG_KEYWORDS)
+    if (hosting and not mobile) or is_hosting_org:
+        return 0
+    if hosting:
+        risk += 40
+    if proxy:
+        risk += 35
+    if mobile:
+        risk = max(0, risk - 15)
+    return max(0, min(100, 100 - risk))
+
+
 def score_node(node: CandidateNode, mode: str = "b2") -> float:
-    """Compute composite ranking score (`b2` = APAC/upstream weighted + jitter; `local` = latency+speed)."""
+    """Compute composite ranking score based on IP purity, region, TTFB latency, and jitter (no download speed bias)."""
+    purity = float(node.clean_score) if node.clean_score is not None else 50.0
+    purity_part = purity * 4.0
     jitter_penalty = min(node.jitter_ms, 200.0) * 0.5
     if mode == "local":
         latency_part = max(0.0, 400.0 - node.ttfb_ms) * 1.2 - max(0.0, node.ttfb_ms - 400.0) * 0.4
-        speed_part = min(node.speed_mbps, 100.0) * 4.0
-        return round(latency_part + speed_part - jitter_penalty, 2)
+        return round(purity_part + latency_part - jitter_penalty, 2)
 
-    speed_part = min(node.speed_mbps, 80.0) * 4.0
     geo_part = colo_bonus(node.colo)
-    latency_part = max(0.0, 400.0 - node.ttfb_ms) * 0.25 - max(0.0, node.ttfb_ms - 400.0) * 0.15
+    latency_part = max(0.0, 400.0 - node.ttfb_ms) * 0.4 - max(0.0, node.ttfb_ms - 400.0) * 0.2
 
     upstream_part = 0.0
     if node.upstream_ms is not None:
         upstream_part += max(0.0, 150.0 - node.upstream_ms) * 0.4
-    if node.upstream_mbps is not None:
-        upstream_part += min(node.upstream_mbps, 40.0) * 0.4
     if node.isp_tags:
         upstream_part += 20.0
 
-    return round(speed_part + geo_part + latency_part + upstream_part - jitter_penalty, 2)
+    return round(purity_part + geo_part + latency_part + upstream_part - jitter_penalty, 2)
 
 
 def pre_rank_for_speedtest(alive: list[CandidateNode], mode: str = "b2") -> list[CandidateNode]:
@@ -1112,16 +1142,14 @@ def load_cf_colo_map() -> dict[str, str]:
 
 
 def verify_proxy_countries(nodes: list[CandidateNode], batch_size: int = 100, timeout: float = 10.0) -> None:
-    """Verify real country codes for non-CF ProxyIPs via ip-api.com batch endpoint."""
+    """Verify real country codes and IP purity metadata for non-CF ProxyIPs via ip-api.com batch endpoint."""
     unique_ips = sorted({n.ip for n in nodes if not n.is_cf})
-    if not unique_ips:
-        return
-    ip_to_cc: dict[str, str] = {}
+    ip_meta: dict[str, dict] = {}
     for start in range(0, len(unique_ips), batch_size):
         chunk = unique_ips[start : start + batch_size]
         try:
             req = urllib.request.Request(
-                "http://ip-api.com/batch?fields=query,countryCode,status",
+                "http://ip-api.com/batch?fields=query,countryCode,status,isp,org,as,asname,mobile,proxy,hosting",
                 data=json.dumps(chunk).encode("utf-8"),
                 headers={"Content-Type": "application/json", "User-Agent": DEFAULT_USER_AGENT},
                 method="POST",
@@ -1134,17 +1162,22 @@ def verify_proxy_countries(nodes: list[CandidateNode], batch_size: int = 100, ti
                 for item in results:
                     if item.get("status") == "success":
                         query = str(item.get("query") or "").strip()
-                        cc = str(item.get("countryCode") or "").upper().strip()
-                        if query and cc:
-                            ip_to_cc[query] = cc
+                        if query:
+                            ip_meta[query] = item
         except Exception:
             continue
         if start + batch_size < len(unique_ips):
             time.sleep(0.2)
 
     for node in nodes:
-        if not node.is_cf and node.ip in ip_to_cc:
-            node.ip_country = ip_to_cc[node.ip]
+        if node.is_cf:
+            node.clean_score = compute_clean_score(None, is_cf=True)
+        elif node.ip in ip_meta:
+            row = ip_meta[node.ip]
+            cc = str(row.get("countryCode") or "").upper().strip()
+            if cc:
+                node.ip_country = cc
+            node.clean_score = compute_clean_score(row, is_cf=False)
 
 
 def get_node_country_code(node: CandidateNode, colo_map: dict[str, str] | None = None) -> str:
@@ -1166,16 +1199,17 @@ def format_endpoint(
     colo_map: dict[str, str] | None = None,
     region_rank: int | None = None,
 ) -> str:
-    """Format a scored node as `host:port#中文地区01 | 机房 | MB/s`."""
+    """Format a scored node as `host:port#中文地区01 | 机房 | 净XX` (hiding download speed)."""
     host = f"[{node.ip}]" if ":" in node.ip else node.ip
     colo = node.colo or "CF"
     country_code = get_node_country_code(node, colo_map)
+    purity_label = f"净{node.clean_score}" if node.clean_score is not None else ""
     if country_code:
         country_zh = get_country_zh(country_code)
         region_label = f"{country_zh}{region_rank:02d}" if region_rank is not None else country_zh
-        parts = [region_label, colo, f"{node.speed_mbps:.2f}MB/s"]
+        parts = [p for p in (region_label, colo, purity_label) if p]
     else:
-        parts = [colo, f"{node.speed_mbps:.2f}MB/s"]
+        parts = [p for p in (colo, purity_label) if p]
     return f"{host}:{node.port}#{' | '.join(parts)}"
 
 
@@ -1206,7 +1240,6 @@ ASIA_ALLOWED_COLOS = {
     "KR": {"ICN", "PUS"},
     "SG": {"SIN", "KUL"},
 }
-US_WEST_COLOS = {"SJC", "LAX", "SEA", "SFO", "PAO", "PDX", "SAN"}
 
 
 def select_per_region(
@@ -1240,11 +1273,11 @@ def select_asia_usw_443(
     per_region: int = 5,
     colo_map: dict[str, str] | None = None,
 ) -> list[CandidateNode]:
-    """Select clean port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus US-West (SJC/LAX/SEA/SFO...)."""
+    """Select clean non-CF port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus non-CF US-West (SJC/LAX/SEA/SFO...)."""
     buckets: dict[str, list[CandidateNode]] = {cc: [] for cc in ASIA_PRIORITY_REGIONS}
     us_west: list[CandidateNode] = []
     for node in nodes:
-        if node.port != 443:
+        if node.port != 443 or node.is_cf:
             continue
         cc = get_node_country_code(node, colo_map)
         colo = node.colo.upper().strip()
@@ -1347,6 +1380,7 @@ def write_outputs(
                 "isp": sorted(n.isp_tags),
                 "ttfb_ms": round(n.ttfb_ms, 1),
                 "jitter_ms": round(n.jitter_ms, 1),
+                "clean_score": n.clean_score,
                 "speed_mbps": round(n.speed_mbps, 2),
                 "score": n.score,
             }
@@ -1415,6 +1449,17 @@ def main() -> int:
     )
     colo_map = load_cf_colo_map()
     verify_proxy_countries(ranked)
+    for node in ranked:
+        node.score = score_node(node, mode=args.mode)
+    ranked.sort(
+        key=lambda n: (
+            n.score,
+            n.clean_score if n.clean_score is not None else -1,
+            -n.ttfb_ms,
+            -n.jitter_ms,
+        ),
+        reverse=True,
+    )
     selected = write_outputs(
         out_dir=args.out,
         ranked=ranked,

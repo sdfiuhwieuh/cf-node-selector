@@ -152,7 +152,15 @@ class SelectNodesTests(unittest.TestCase):
         )
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(jittery, mode="b2"))
         self.assertGreater(sn.score_node(stable, mode="b2"), sn.score_node(slow_stale, mode="b2"))
-        self.assertEqual(sn.format_endpoint(stable, region_rank=1), "172.64.229.180:443#香港01 | HKG | 25.00MB/s")
+        # Purity dominates download speed (and download speed is hidden from formatted remarks).
+        clean_slow = sn.CandidateNode("103.1.1.1", 443, False, ttfb_ms=180.0, jitter_ms=5.0, colo="HKG", clean_score=100, speed_mbps=1.0)
+        dirty_fast = sn.CandidateNode("103.1.1.2", 443, False, ttfb_ms=180.0, jitter_ms=5.0, colo="HKG", clean_score=20, speed_mbps=200.0)
+        self.assertGreater(sn.score_node(clean_slow, mode="b2"), sn.score_node(dirty_fast, mode="b2"))
+        self.assertEqual(sn.compute_clean_score({"status": "success", "hosting": False, "proxy": False, "mobile": False, "isp": "Chunghwa Telecom"}), 100)
+        self.assertEqual(sn.compute_clean_score({"status": "success", "hosting": True, "proxy": False, "mobile": False, "org": "Amazon AWS"}), 0)
+        self.assertEqual(sn.compute_clean_score(None, is_cf=True), 40)
+        self.assertEqual(sn.format_endpoint(stable, region_rank=1), "172.64.229.180:443#香港01 | HKG")
+        self.assertEqual(sn.format_endpoint(clean_slow, region_rank=1), "103.1.1.1:443#香港01 | HKG | 净100")
 
         # ProxyIP with verified real IP country overrides CF colo country while preserving PoP code.
         tw_via_hkg = sn.CandidateNode(
@@ -161,9 +169,10 @@ class SelectNodesTests(unittest.TestCase):
             is_cf=False,
             colo="HKG",
             ip_country="TW",
+            clean_score=85,
             speed_mbps=2.79,
         )
-        self.assertEqual(sn.format_endpoint(tw_via_hkg, region_rank=1), "45.221.115.182:443#台湾01 | HKG | 2.79MB/s")
+        self.assertEqual(sn.format_endpoint(tw_via_hkg, region_rank=1), "45.221.115.182:443#台湾01 | HKG | 净85")
 
         # Every built-in PoP mapping must resolve to a Chinese name.
         for iata, cc in sn.COLO_TO_COUNTRY.items():
@@ -194,8 +203,9 @@ class SelectNodesTests(unittest.TestCase):
             self.assertEqual(len(res["proxyip"]), 1)
             self.assertEqual(len(res["ipv6"]), 1)
             self.assertTrue((out_dir / "top20.txt").exists())
-            self.assertIn("[2606:4700::1]:443#新加坡01 | SIN | 18.00MB/s", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
-            self.assertIn("149.104.22.2:40867#香港01 | HKG | 15.00MB/s", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
+            self.assertIn("[2606:4700::1]:443#新加坡01 | SIN", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
+            self.assertNotIn("MB/s", (out_dir / "ipv6.txt").read_text(encoding="utf-8"))
+            self.assertIn("149.104.22.2:40867#香港01 | HKG", (out_dir / "proxyip.txt").read_text(encoding="utf-8"))
 
         # Verify top_n=0 retains all nodes meeting min_speed_mbps when >=10 qualify.
         many = [
@@ -251,20 +261,21 @@ class SelectNodesTests(unittest.TestCase):
             hk_lines = (stale_dir / "HK.txt").read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(us_lines), 5)
             self.assertEqual(len(hk_lines), 3)
-            self.assertTrue(hk_lines[0].endswith("#香港01 | HKG | 10.00MB/s"))
-            self.assertTrue(us_lines[4].endswith("#美国05 | ORD | 29.60MB/s"))
+            self.assertTrue(hk_lines[0].endswith("#香港01 | HKG"))
+            self.assertTrue(us_lines[4].endswith("#美国05 | ORD"))
 
     def test_asia_usw_443_and_region_priority(self) -> None:
         nodes = [
-            sn.CandidateNode("172.64.1.1", 443, True, colo="IAD", speed_mbps=140.0, score=500.0),   # US East -> excluded
+            sn.CandidateNode("172.64.1.1", 443, True, colo="IAD", speed_mbps=140.0, score=500.0),   # US East CF -> excluded
+            sn.CandidateNode("172.64.1.9", 443, True, colo="PDX", speed_mbps=80.0, score=490.0),    # Official CF Anycast PDX -> excluded
             sn.CandidateNode("43.174.1.1", 443, False, colo="IAD", ip_country="SG", speed_mbps=120.0, score=480.0),  # fake SG via IAD -> excluded
-            sn.CandidateNode("104.248.1.1", 443, False, colo="SIN", ip_country="SG", speed_mbps=2.0, score=200.0),   # real SG 443 -> kept
-            sn.CandidateNode("166.88.1.1", 8443, False, colo="HKG", ip_country="HK", speed_mbps=3.0, score=220.0),   # non-443 -> excluded
-            sn.CandidateNode("103.97.1.1", 443, False, colo="HKG", ip_country="HK", speed_mbps=2.5, score=210.0),    # real HK 443 -> kept
-            sn.CandidateNode("43.170.1.1", 443, False, colo="NRT", ip_country="JP", speed_mbps=2.8, score=205.0),    # real JP 443 -> kept
-            sn.CandidateNode("104.16.2.1", 443, True, colo="SJC", speed_mbps=15.0, score=310.0),   # US-West 443 -> kept
-            sn.CandidateNode("104.16.2.2", 8443, True, colo="LAX", speed_mbps=12.0, score=300.0),  # US-West 8443 -> excluded
-            sn.CandidateNode("147.78.1.1", 443, False, colo="DXB", ip_country="AE", speed_mbps=1.9, score=250.0),    # AE -> excluded
+            sn.CandidateNode("104.248.1.1", 443, False, colo="SIN", ip_country="SG", clean_score=60, speed_mbps=2.0, score=200.0),   # real SG 443 -> kept
+            sn.CandidateNode("166.88.1.1", 8443, False, colo="HKG", ip_country="HK", clean_score=100, speed_mbps=3.0, score=220.0),  # non-443 -> excluded
+            sn.CandidateNode("103.97.1.1", 443, False, colo="HKG", ip_country="HK", clean_score=100, speed_mbps=2.5, score=210.0),   # real HK 443 -> kept
+            sn.CandidateNode("43.170.1.1", 443, False, colo="NRT", ip_country="JP", clean_score=85, speed_mbps=2.8, score=205.0),    # real JP 443 -> kept
+            sn.CandidateNode("45.32.2.1", 443, False, colo="SJC", ip_country="US", clean_score=60, speed_mbps=15.0, score=310.0),    # non-CF US-West 443 -> kept
+            sn.CandidateNode("104.16.2.2", 8443, False, colo="LAX", ip_country="US", clean_score=60, speed_mbps=12.0, score=300.0),  # US-West 8443 -> excluded
+            sn.CandidateNode("147.78.1.1", 443, False, colo="DXB", ip_country="AE", clean_score=60, speed_mbps=1.9, score=250.0),    # AE -> excluded
         ]
         grouped = sn.select_per_region(nodes, per_region=5)
         self.assertEqual(list(grouped.keys())[:3], ["HK", "JP", "SG"])
@@ -276,7 +287,7 @@ class SelectNodesTests(unittest.TestCase):
                 ("103.97.1.1", "HKG"),
                 ("43.170.1.1", "NRT"),
                 ("104.248.1.1", "SIN"),
-                ("104.16.2.1", "SJC"),
+                ("45.32.2.1", "SJC"),
             ],
         )
 
