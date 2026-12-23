@@ -1268,16 +1268,78 @@ def select_per_region(
     )
 
 
+def select_fast_cn_443(nodes: list[CandidateNode], per_isp: int = 8) -> list[tuple[str, CandidateNode]]:
+    """Select lowest domestic-latency port-443 nodes grouped by CT/CU/CMCC/generic (no purity filter, CF fallback)."""
+    buckets: dict[str, list[CandidateNode]] = {"ct": [], "cu": [], "cmcc": [], "generic": []}
+    for n in nodes:
+        if n.port != 443:
+            continue
+        if n.upstream_ms is None or n.upstream_ms <= 0:
+            continue
+        tags = n.isp_tags or set()
+        if "ct" in tags:
+            buckets["ct"].append(n)
+        if "cu" in tags:
+            buckets["cu"].append(n)
+        if "cmcc" in tags:
+            buckets["cmcc"].append(n)
+        if not (tags & {"ct", "cu", "cmcc"}):
+            buckets["generic"].append(n)
+
+    out: list[tuple[str, CandidateNode]] = []
+    seen: set[tuple[str, int, str]] = set()
+    for isp in ("ct", "cu", "cmcc", "generic"):
+        ordered = sorted(buckets[isp], key=lambda x: (x.upstream_ms or 9999.0, x.jitter_ms, x.ttfb_ms))
+        count = 0
+        for n in ordered:
+            key = (n.ip, n.port, isp)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append((isp, n))
+            count += 1
+            if per_isp > 0 and count >= per_isp:
+                break
+
+    if not out:
+        cf_fallback = sorted(
+            (n for n in nodes if n.port == 443 and n.is_cf),
+            key=lambda x: (x.ttfb_ms, x.jitter_ms),
+        )[:16]
+        out = [("generic", n) for n in cf_fallback]
+    return out
+
+
+def format_fast_endpoints(items: list[tuple[str, CandidateNode]]) -> list[str]:
+    """Format fast domestic nodes as `host:port#电信01 | 68ms` (no MB/s and no US Runner fake PoP)."""
+    label_map = {"ct": "电信", "cu": "联通", "cmcc": "移动", "generic": "优选"}
+    counts: dict[str, int] = {}
+    lines: list[str] = []
+    for isp, node in items:
+        counts[isp] = counts.get(isp, 0) + 1
+        host = f"[{node.ip}]" if ":" in node.ip else node.ip
+        tag = f"{label_map.get(isp, '优选')}{counts[isp]:02d}"
+        ms_val = node.upstream_ms if (node.upstream_ms is not None and node.upstream_ms > 0) else node.ttfb_ms
+        if ms_val and ms_val > 0:
+            lines.append(f"{host}:{node.port}#{tag} | {round(ms_val)}ms")
+        else:
+            lines.append(f"{host}:{node.port}#{tag}")
+    return lines
+
+
 def select_asia_usw_443(
     nodes: list[CandidateNode],
     per_region: int = 5,
     colo_map: dict[str, str] | None = None,
+    min_clean_score: int = 65,
 ) -> list[CandidateNode]:
-    """Select clean non-CF port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus non-CF US-West (SJC/LAX/SEA/SFO...)."""
+    """Select clean non-CF port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus non-CF US-West, requiring clean_score>=min_clean_score."""
     buckets: dict[str, list[CandidateNode]] = {cc: [] for cc in ASIA_PRIORITY_REGIONS}
     us_west: list[CandidateNode] = []
     for node in nodes:
         if node.port != 443 or node.is_cf:
+            continue
+        if min_clean_score > 0 and (node.clean_score is None or node.clean_score < min_clean_score):
             continue
         cc = get_node_country_code(node, colo_map)
         colo = node.colo.upper().strip()
@@ -1324,7 +1386,8 @@ def write_outputs(
         colo_map=cmap,
     )
     region_top_nodes = [n for items in region_groups.values() for n in items]
-    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=per_region, colo_map=cmap)
+    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=per_region, colo_map=cmap, min_clean_score=65)
+    fast_443_items = select_fast_cn_443(qualified_all, per_isp=8)
 
     for filename, items in (
         ("top20.txt", top20_nodes),
@@ -1337,6 +1400,9 @@ def write_outputs(
     ):
         lines = format_ranked_endpoints(items, cmap)
         (out_dir / filename).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+    fast_lines = format_fast_endpoints(fast_443_items)
+    (out_dir / "fast_443.txt").write_text("\n".join(fast_lines) + ("\n" if fast_lines else ""), encoding="utf-8")
 
     regions_dir = out_dir / "regions"
     regions_dir.mkdir(parents=True, exist_ok=True)
@@ -1364,6 +1430,7 @@ def write_outputs(
             "selected_ipv6": len(ipv6_nodes),
             "selected_region_top5": len(region_top_nodes),
             "selected_asia_443": len(asia_443_nodes),
+            "selected_fast_443": len(fast_443_items),
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },
@@ -1396,6 +1463,7 @@ def write_outputs(
         "ipv6": ipv6_nodes,
         "region_top5": region_top_nodes,
         "asia_443": asia_443_nodes,
+        "fast_443": [n for _, n in fast_443_items],
     }
 
 
@@ -1480,7 +1548,7 @@ def main() -> int:
         f"verified={len(alive)} measured={len(ranked)} | "
         f"top20={len(selected['top20'])} best={len(selected['best'])} "
         f"cf={len(selected['cf'])} proxyip={len(selected['proxyip'])} "
-        f"region_top5={len(selected['region_top5'])} asia_443={len(selected['asia_443'])} ipv6={len(selected['ipv6'])}"
+        f"region_top5={len(selected['region_top5'])} asia_443={len(selected['asia_443'])} fast_443={len(selected['fast_443'])} ipv6={len(selected['ipv6'])}"
     )
     for line in format_ranked_endpoints(selected["top20"][:10], colo_map):
         print(" ", line)

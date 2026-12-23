@@ -280,16 +280,44 @@ class SelectNodesTests(unittest.TestCase):
         grouped = sn.select_per_region(nodes, per_region=5)
         self.assertEqual(list(grouped.keys())[:3], ["HK", "JP", "SG"])
 
-        picked = sn.select_asia_usw_443(nodes, per_region=5)
+        picked = sn.select_asia_usw_443(nodes, per_region=5, min_clean_score=65)
         self.assertEqual(
             [(n.ip, n.colo) for n in picked],
             [
                 ("103.97.1.1", "HKG"),
                 ("43.170.1.1", "NRT"),
-                ("104.248.1.1", "SIN"),
-                ("45.32.2.1", "SJC"),
             ],
         )
+
+    def test_fast_cn_443_and_formatting(self) -> None:
+        nodes = [
+            sn.CandidateNode("104.18.1.1", 443, True, isp_tags={"ct"}, upstream_ms=95.0, colo="PDX", clean_score=40),
+            sn.CandidateNode("104.18.1.2", 443, True, isp_tags={"ct"}, upstream_ms=62.0, colo="IAD", clean_score=0),
+            sn.CandidateNode("104.18.1.3", 8443, True, isp_tags={"ct"}, upstream_ms=30.0, colo="LAX", clean_score=40),  # non-443 -> excluded
+            sn.CandidateNode("172.64.2.1", 443, True, isp_tags={"cmcc"}, upstream_ms=58.0, colo="SJC", clean_score=40),
+            sn.CandidateNode("162.159.3.1", 443, True, isp_tags={"cu"}, upstream_ms=71.0, colo="ORD", clean_score=40),
+            sn.CandidateNode("104.16.4.1", 443, True, isp_tags=set(), upstream_ms=80.0, colo="PDX", clean_score=40),
+        ]
+        fast = sn.select_fast_cn_443(nodes, per_isp=8)
+        lines = sn.format_fast_endpoints(fast)
+        self.assertEqual(
+            lines,
+            [
+                "104.18.1.2:443#电信01 | 62ms",
+                "104.18.1.1:443#电信02 | 95ms",
+                "162.159.3.1:443#联通01 | 71ms",
+                "172.64.2.1:443#移动01 | 58ms",
+                "104.16.4.1:443#优选01 | 80ms",
+            ],
+        )
+        self.assertTrue(all("MB/s" not in l and "PDX" not in l for l in lines))
+
+        # Fallback to lowest-TTFB official CF 443 when no upstream_ms exists.
+        fb = sn.select_fast_cn_443([
+            sn.CandidateNode("104.16.9.1", 443, True, ttfb_ms=110.0),
+            sn.CandidateNode("104.16.9.2", 443, True, ttfb_ms=85.0),
+        ])
+        self.assertEqual([n.ip for _, n in fb], ["104.16.9.2", "104.16.9.1"])
 
 
 if __name__ == "__main__":
