@@ -2,11 +2,8 @@ name: Select Best CF & ProxyIP Nodes
 
 on:
   schedule:
-    # Exact 45-minute cycle (3h = 180m = 4 * 45m): :00, :45, +1h:30, +2h:15
-    - cron: "0 0,3,6,9,12,15,18,21 * * *"
-    - cron: "45 0,3,6,9,12,15,18,21 * * *"
-    - cron: "30 1,4,7,10,13,16,19,22 * * *"
-    - cron: "15 2,5,8,11,14,17,20,23 * * *"
+    # Run hourly to stay comfortably under Globalping's 250 free measurements/hour limit
+    - cron: "0 * * * *"
   workflow_dispatch:
     inputs:
       mode:

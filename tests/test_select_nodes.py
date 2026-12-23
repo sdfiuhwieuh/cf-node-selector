@@ -335,6 +335,59 @@ class SelectNodesTests(unittest.TestCase):
         ])
         self.assertEqual([n.ip for _, n in fb], ["104.16.9.2", "104.16.9.1"])
 
+        # ISP-tagged official CF nodes without upstream_ms (e.g. DustinWin/BestCF) are accepted.
+        bestcf = sn.select_fast_cn_443([
+            sn.CandidateNode("172.66.0.172", 443, True, isp_tags={"ct"}, ttfb_ms=120.0),
+        ])
+        self.assertEqual([(isp, n.ip) for isp, n in bestcf], [("ct", "172.66.0.172")])
+
+    def test_refine_with_globalping_reranks_drops_slow_and_falls_back(self) -> None:
+        fast = [
+            ("ct", sn.CandidateNode("172.64.229.71", 443, True, isp_tags={"ct"}, upstream_ms=40.0)),
+            ("ct", sn.CandidateNode("172.64.155.159", 443, True, isp_tags={"ct"}, upstream_ms=70.0)),
+            ("ct", sn.CandidateNode("104.17.1.1", 443, True, isp_tags={"ct"}, upstream_ms=50.0)),
+            ("cu", sn.CandidateNode("104.18.46.131", 443, True, isp_tags={"cu"}, upstream_ms=65.0)),
+        ]
+        asia = [
+            sn.CandidateNode("78.105.183.2", 443, False, colo="TPE", ip_country="TW", clean_score=100),
+            sn.CandidateNode("45.192.201.140", 443, False, colo="NRT", ip_country="JP", clean_score=100),
+            sn.CandidateNode("103.97.1.1", 443, False, colo="HKG", ip_country="HK", clean_score=100),
+            sn.CandidateNode("123.111.169.70", 443, False, colo="ICN", ip_country="KR", clean_score=100),
+        ]
+
+        def fake_measure(ip: str, isps: list[str]):
+            table = {
+                "172.64.229.71": {"ct": {"tcp_ms": 122.0, "tls_ms": 128.0, "colo": "NRT"}},
+                "172.64.155.159": {"ct": {"tcp_ms": 63.0, "tls_ms": 69.0, "colo": "SIN"}},
+                "104.17.1.1": {"ct": {"tcp_ms": 290.0, "tls_ms": 300.0, "colo": "LAX"}},
+                "104.18.46.131": {"cu": {"tcp_ms": 88.0, "tls_ms": 95.0, "colo": "NRT"}},
+                "78.105.183.2": {
+                    "ct": {"tcp_ms": 312.0, "tls_ms": 330.0, "colo": "TPE"},
+                    "cu": {"tcp_ms": 220.0, "tls_ms": 226.0, "colo": "TPE"},
+                    "cmcc": {"tcp_ms": 199.0, "tls_ms": 206.0, "colo": "TPE"},
+                },
+                "45.192.201.140": {"ct": {"tcp_ms": 95.0, "tls_ms": 100.0, "colo": "NRT"}},
+                "103.97.1.1": {"ct": {"tcp_ms": 58.0, "tls_ms": 60.0, "colo": "HKG"}},
+                "123.111.169.70": {"ct": {"tcp_ms": 82.0, "tls_ms": 88.0, "colo": "ICN"}},
+            }
+            return {k: v for k, v in table.get(ip, {}).items() if k in isps}, False
+
+        r_fast, r_asia, cn_stats, gp_sum = sn.refine_with_globalping(
+            fast, asia, measure_fn=fake_measure, max_fast_tcp_ms=250.0, max_asia_tcp_ms=200.0
+        )
+        self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.155.159", "172.64.229.71"])
+        self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.155.159:443#电信01 | SIN | 63ms")
+        self.assertNotIn("78.105.183.2", [n.ip for n in r_asia])
+        self.assertEqual(gp_sum["asia_dropped"], 1)
+
+        # Rate-limit fallback keeps original lists intact.
+        fb_fast, fb_asia, _, fb_sum = sn.refine_with_globalping(
+            fast, asia, measure_fn=lambda ip, isps: ({}, True)
+        )
+        self.assertTrue(fb_sum["rate_limited"])
+        self.assertEqual(len(fb_asia), 4)
+        self.assertEqual([n.ip for isp, n in fb_fast if isp == "ct"], ["172.64.229.71", "172.64.155.159", "104.17.1.1"])
+
 
 if __name__ == "__main__":
     unittest.main()

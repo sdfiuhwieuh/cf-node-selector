@@ -11,6 +11,9 @@ https://raw.githubusercontent.com/xingpingcn/enhanced-FaaS-in-China/main/Cf.json
 # --- 三网 / IPv4 / IPv6 官方优选源 ---
 https://addressesapi.090227.xyz/ct
 https://addressesapi.090227.xyz/cmcc
+https://github.com/DustinWin/BestCF/releases/download/bestcf/ctcc-ip.txt
+https://github.com/DustinWin/BestCF/releases/download/bestcf/cucc-ip.txt
+https://github.com/DustinWin/BestCF/releases/download/bestcf/cmcc-ip.txt
 https://ipdb.api.030101.xyz/?type=bestcfv6
 https://bestcf.pages.dev/wetest/ipv4.txt
 https://bestcf.pages.dev/uouin/all.txt
@@ -37,6 +40,7 @@ https://bestcf.pages.dev/domain/fiatnorm/all.txt
 
 # --- 反代 ProxyIP 源（补充港/日/新/台/韩/欧多地区） ---
 https://raw.githubusercontent.com/ymyuuu/IPDB/main/BestProxy/proxy.txt
+https://github.com/DustinWin/BestCF/releases/download/bestcf/proxy-ip.txt
 https://bestcf.pages.dev/random-region/mix2.txt
 https://bestcf.pages.dev/cmliu2/all.txt
 https://bestcf.pages.dev/lajiao/all.txt

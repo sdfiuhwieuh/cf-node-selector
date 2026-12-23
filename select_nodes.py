@@ -17,6 +17,7 @@ import socket
 import ssl
 import subprocess
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -1268,28 +1269,37 @@ def select_per_region(
     )
 
 
-def select_fast_cn_443(nodes: list[CandidateNode], per_isp: int = 8) -> list[tuple[str, CandidateNode]]:
-    """Select lowest domestic-latency port-443 nodes grouped by CT/CU/CMCC/generic (no purity filter, CF fallback)."""
+def select_fast_cn_443(nodes: list[CandidateNode], per_isp: int = 10) -> list[tuple[str, CandidateNode]]:
+    """Select lowest domestic-latency port-443 nodes grouped by CT/CU/CMCC/generic (upstream_ms first, then ISP-tagged CF)."""
     buckets: dict[str, list[CandidateNode]] = {"ct": [], "cu": [], "cmcc": [], "generic": []}
     for n in nodes:
         if n.port != 443:
             continue
-        if n.upstream_ms is None or n.upstream_ms <= 0:
-            continue
+        has_ms = n.upstream_ms is not None and n.upstream_ms > 0
         tags = n.isp_tags or set()
+        if not has_ms and not (n.is_cf and (tags & {"ct", "cu", "cmcc"})):
+            continue
         if "ct" in tags:
             buckets["ct"].append(n)
         if "cu" in tags:
             buckets["cu"].append(n)
         if "cmcc" in tags:
             buckets["cmcc"].append(n)
-        if not (tags & {"ct", "cu", "cmcc"}):
+        if has_ms and not (tags & {"ct", "cu", "cmcc"}):
             buckets["generic"].append(n)
 
     out: list[tuple[str, CandidateNode]] = []
     seen: set[tuple[str, int, str]] = set()
     for isp in ("ct", "cu", "cmcc", "generic"):
-        ordered = sorted(buckets[isp], key=lambda x: (x.upstream_ms or 9999.0, x.jitter_ms, x.ttfb_ms))
+        ordered = sorted(
+            buckets[isp],
+            key=lambda x: (
+                0 if (x.upstream_ms is not None and x.upstream_ms > 0) else 1,
+                x.upstream_ms if (x.upstream_ms is not None and x.upstream_ms > 0) else 9999.0,
+                x.jitter_ms,
+                x.ttfb_ms,
+            ),
+        )
         count = 0
         for n in ordered:
             key = (n.ip, n.port, isp)
@@ -1310,8 +1320,201 @@ def select_fast_cn_443(nodes: list[CandidateNode], per_isp: int = 8) -> list[tup
     return out
 
 
-def format_fast_endpoints(items: list[tuple[str, CandidateNode]]) -> list[str]:
-    """Format fast domestic nodes as `host:port#电信01 | 68ms` (no MB/s and no US Runner fake PoP)."""
+GLOBALPING_API = "https://api.globalping.io/v1/measurements"
+GLOBALPING_ISP_ASN = {"ct": 4134, "cu": 4837, "cmcc": 9808}
+
+
+def _globalping_measure(ip: str, isps: list[str], timeout: float = 12.0) -> tuple[dict[str, dict], bool]:
+    """Run one Globalping HTTPS /cdn-cgi/trace measurement from mainland China ISP probes. Returns (results_by_isp, rate_limited)."""
+    asn_to_isp = {GLOBALPING_ISP_ASN[c]: c for c in isps if c in GLOBALPING_ISP_ASN}
+    locations = [{"country": "CN", "asn": asn, "limit": 1} for asn in asn_to_isp]
+    if not locations:
+        return {}, False
+    payload = {
+        "type": "http",
+        "target": ip,
+        "locations": locations,
+        "measurementOptions": {
+            "protocol": "HTTPS",
+            "port": 443,
+            "request": {"method": "GET", "host": "cloudflare.com", "path": "/cdn-cgi/trace"},
+        },
+    }
+    req = urllib.request.Request(
+        GLOBALPING_API,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "User-Agent": DEFAULT_USER_AGENT},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            mid = json.loads(resp.read().decode("utf-8")).get("id", "")
+    except urllib.error.HTTPError as exc:
+        return {}, exc.code == 429
+    except Exception:
+        return {}, False
+    if not mid:
+        return {}, False
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(1.2)
+        try:
+            greq = urllib.request.Request(f"{GLOBALPING_API}/{mid}", headers={"User-Agent": DEFAULT_USER_AGENT})
+            with urllib.request.urlopen(greq, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return {}, exc.code == 429
+        except Exception:
+            return {}, False
+        if data.get("status") != "in-progress":
+            out: dict[str, dict] = {}
+            for item in data.get("results") or []:
+                asn = (item.get("probe") or {}).get("asn")
+                isp_code = asn_to_isp.get(asn)
+                res = item.get("result") or {}
+                timings = res.get("timings") or {}
+                tcp_ms = timings.get("tcp")
+                if not isp_code or res.get("status") != "finished" or not isinstance(tcp_ms, (int, float)) or tcp_ms <= 0:
+                    continue
+                body = str(res.get("rawBody") or "")
+                colo = next((ln[5:].strip() for ln in body.splitlines() if ln.startswith("colo=")), "")
+                tls_ms = timings.get("tls")
+                out[isp_code] = {
+                    "tcp_ms": float(tcp_ms),
+                    "tls_ms": float(tls_ms) if isinstance(tls_ms, (int, float)) and tls_ms > 0 else 9999.0,
+                    "colo": colo,
+                }
+            return out, False
+    return {}, False
+
+
+def refine_with_globalping(
+    fast_items: list[tuple[str, CandidateNode]],
+    asia_candidates: list[CandidateNode],
+    *,
+    per_isp_final: int = 10,
+    asia_per_region_final: int = 3,
+    colo_map: dict[str, str] | None = None,
+    max_fast_tcp_ms: float = 250.0,
+    max_asia_tcp_ms: float = 200.0,
+    max_fast_probe_per_isp: int = 15,
+    max_asia_probe: int = 12,
+    measure_fn=None,
+) -> tuple[list[tuple[str, CandidateNode]], list[CandidateNode], dict[tuple[str, str], dict], dict]:
+    """Verify top fast_443 and asia_443 candidates from mainland China via Globalping, gracefully falling back on errors/429."""
+    fn = measure_fn or _globalping_measure
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
+    cn_stats: dict[tuple[str, str], dict] = {}
+    asia_medians: dict[str, float] = {}
+    summary = {"enabled": True, "probes_sent": 0, "rate_limited": False, "fast_verified": 0, "asia_verified": 0, "asia_dropped": 0}
+    rate_limited = False
+
+    def run_batch(jobs: list[tuple[str, list[str]]]) -> dict[str, dict[str, dict]]:
+        nonlocal rate_limited
+        out: dict[str, dict[str, dict]] = {}
+        if rate_limited or not jobs:
+            return out
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs = {pool.submit(fn, ip, isps): (ip, isps) for ip, isps in jobs}
+            for fut in as_completed(futs):
+                ip, isps = futs[fut]
+                summary["probes_sent"] += len(isps)
+                try:
+                    res, rl = fut.result()
+                except Exception:
+                    res, rl = {}, False
+                if rl:
+                    rate_limited = True
+                    summary["rate_limited"] = True
+                if res:
+                    out[ip] = res
+        return out
+
+    # 1. Per-ISP fast_443 check (each ISP probed only by its own China ASN probe: <= 45 measurements).
+    fast_by_isp: dict[str, list[CandidateNode]] = {"ct": [], "cu": [], "cmcc": [], "generic": []}
+    for isp, n in fast_items:
+        fast_by_isp.setdefault(isp, []).append(n)
+    ip_isps: dict[str, list[str]] = {}
+    for isp in ("ct", "cu", "cmcc"):
+        for n in fast_by_isp[isp][:max_fast_probe_per_isp]:
+            ip_isps.setdefault(n.ip, []).append(isp)
+    fast_res = run_batch(list(ip_isps.items()))
+
+    refined_fast: list[tuple[str, CandidateNode]] = []
+    for isp in ("ct", "cu", "cmcc"):
+        tested_ok: list[tuple[float, float, CandidateNode]] = []
+        untested: list[CandidateNode] = []
+        for n in fast_by_isp[isp]:
+            info = (fast_res.get(n.ip) or {}).get(isp)
+            if info:
+                cn_stats[(n.ip, isp)] = info
+                summary["fast_verified"] += 1
+                if info["tcp_ms"] <= max_fast_tcp_ms:
+                    tested_ok.append((info["tcp_ms"], info["tls_ms"], n))
+            else:
+                untested.append(n)
+        tested_ok.sort(key=lambda x: (x[0], x[1]))
+        chosen = [n for _, _, n in tested_ok[:per_isp_final]]
+        if len(chosen) < 3:
+            chosen_ips = {n.ip for n in chosen}
+            for n in untested:
+                if n.ip not in chosen_ips:
+                    chosen.append(n)
+                    chosen_ips.add(n.ip)
+                if len(chosen) >= per_isp_final:
+                    break
+        refined_fast.extend((isp, n) for n in chosen)
+    refined_fast.extend(("generic", n) for n in fast_by_isp["generic"][:per_isp_final])
+
+    # 2. asia_443 cross-ISP check (top 12 candidates across CT/CU/CMCC: <= 36 measurements).
+    asia_jobs = [(n.ip, ["ct", "cu", "cmcc"]) for n in asia_candidates[:max_asia_probe]]
+    asia_res = run_batch(asia_jobs)
+    asia_passed: list[CandidateNode] = []
+    asia_fallback: list[tuple[float, CandidateNode]] = []
+    for n in asia_candidates:
+        info_map = asia_res.get(n.ip) or {}
+        if not info_map:
+            if rate_limited or len(asia_res) == 0:
+                asia_passed.append(n)
+            else:
+                asia_fallback.append((9999.0, n))
+            continue
+        summary["asia_verified"] += 1
+        vals = sorted(v["tcp_ms"] for v in info_map.values())
+        mid = len(vals) // 2
+        med = vals[mid] if len(vals) % 2 == 1 else (vals[mid - 1] + vals[mid]) / 2.0
+        asia_medians[n.ip] = med
+        asia_fallback.append((med, n))
+        if med <= max_asia_tcp_ms:
+            asia_passed.append(n)
+        else:
+            summary["asia_dropped"] += 1
+
+    # Re-sort verified asia_443 candidates by real China median TCP ms, then cap per region.
+    asia_pool = asia_passed if len(asia_passed) >= 3 else [n for _, n in sorted(asia_fallback, key=lambda x: x[0])]
+    asia_pool.sort(key=lambda n: (asia_medians.get(n.ip, 500.0), n.ttfb_ms))
+    buckets: dict[str, list[CandidateNode]] = {cc: [] for cc in ASIA_PRIORITY_REGIONS}
+    us_west: list[CandidateNode] = []
+    for n in asia_pool:
+        cc = get_node_country_code(n, cmap)
+        if cc in buckets:
+            if len(buckets[cc]) < asia_per_region_final:
+                buckets[cc].append(n)
+        elif cc == "US" and len(us_west) < asia_per_region_final:
+            us_west.append(n)
+    refined_asia: list[CandidateNode] = []
+    for cc in ASIA_PRIORITY_REGIONS:
+        refined_asia.extend(buckets[cc])
+    refined_asia.extend(us_west)
+    return refined_fast, refined_asia, cn_stats, summary
+
+
+def format_fast_endpoints(
+    items: list[tuple[str, CandidateNode]],
+    cn_stats: dict[tuple[str, str], dict] | None = None,
+) -> list[str]:
+    """Format fast domestic nodes as `host:port#电信01 | NRT | 63ms` when Globalping-verified, else `host:port#电信01 | 68ms`."""
     label_map = {"ct": "电信", "cu": "联通", "cmcc": "移动", "generic": "优选"}
     counts: dict[str, int] = {}
     lines: list[str] = []
@@ -1319,6 +1522,11 @@ def format_fast_endpoints(items: list[tuple[str, CandidateNode]]) -> list[str]:
         counts[isp] = counts.get(isp, 0) + 1
         host = f"[{node.ip}]" if ":" in node.ip else node.ip
         tag = f"{label_map.get(isp, '优选')}{counts[isp]:02d}"
+        gp = (cn_stats or {}).get((node.ip, isp))
+        if gp and gp.get("tcp_ms", 0) > 0:
+            colo_part = f" | {gp['colo']}" if gp.get("colo") else ""
+            lines.append(f"{host}:{node.port}#{tag}{colo_part} | {round(gp['tcp_ms'])}ms")
+            continue
         ms_val = node.upstream_ms if (node.upstream_ms is not None and node.upstream_ms > 0) else node.ttfb_ms
         if ms_val and ms_val > 0:
             lines.append(f"{host}:{node.port}#{tag} | {round(ms_val)}ms")
@@ -1383,6 +1591,8 @@ def write_outputs(
     mode: str,
     per_region: int = 5,
     colo_map: dict[str, str] | None = None,
+    enable_globalping: bool = False,
+    gp_max_asia_ms: float = 200.0,
 ) -> dict[str, list[CandidateNode]]:
     """Write top20.txt, best.txt, cf.txt, proxyip.txt, ipv6.txt, region_top5.txt, regions/*.txt, and report.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1401,8 +1611,22 @@ def write_outputs(
         colo_map=cmap,
     )
     region_top_nodes = [n for items in region_groups.values() for n in items]
-    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=3, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
-    fast_443_items = select_fast_cn_443(qualified_all, per_isp=10)
+    cn_stats: dict[tuple[str, str], dict] = {}
+    gp_summary: dict = {"enabled": False}
+    if enable_globalping:
+        asia_candidates = select_asia_usw_443(qualified_all, per_region=4, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
+        fast_candidates = select_fast_cn_443(qualified_all, per_isp=15)
+        fast_443_items, asia_443_nodes, cn_stats, gp_summary = refine_with_globalping(
+            fast_candidates,
+            asia_candidates,
+            per_isp_final=10,
+            asia_per_region_final=3,
+            colo_map=cmap,
+            max_asia_tcp_ms=gp_max_asia_ms,
+        )
+    else:
+        asia_443_nodes = select_asia_usw_443(qualified_all, per_region=3, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
+        fast_443_items = select_fast_cn_443(qualified_all, per_isp=10)
     fast_isp_map = split_fast_by_isp(fast_443_items)
 
     for filename, items in (
@@ -1417,10 +1641,10 @@ def write_outputs(
         lines = format_ranked_endpoints(items, cmap)
         (out_dir / filename).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
-    fast_lines = format_fast_endpoints(fast_443_items)
+    fast_lines = format_fast_endpoints(fast_443_items, cn_stats)
     (out_dir / "fast_443.txt").write_text("\n".join(fast_lines) + ("\n" if fast_lines else ""), encoding="utf-8")
     for isp_code, isp_items in fast_isp_map.items():
-        isp_lines = format_fast_endpoints(isp_items)
+        isp_lines = format_fast_endpoints(isp_items, cn_stats)
         (out_dir / f"fast_{isp_code}_443.txt").write_text("\n".join(isp_lines) + ("\n" if isp_lines else ""), encoding="utf-8")
 
     regions_dir = out_dir / "regions"
@@ -1453,6 +1677,7 @@ def write_outputs(
             "selected_fast_ct_443": len(fast_isp_map["ct"]),
             "selected_fast_cu_443": len(fast_isp_map["cu"]),
             "selected_fast_cmcc_443": len(fast_isp_map["cmcc"]),
+            "globalping": gp_summary,
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },
@@ -1507,6 +1732,8 @@ def main() -> int:
     parser.add_argument("--max-ips-per-domain", type=int, default=4)
     parser.add_argument("--probe-host", default=DEFAULT_PROBE_HOST)
     parser.add_argument("--no-curl", action="store_true", help="Force Python TLS socket downloader instead of curl")
+    parser.add_argument("--no-globalping", action="store_true", help="Skip Globalping mainland China verification")
+    parser.add_argument("--gp-max-asia-ms", type=float, default=200.0, help="Max CN median TCP ms for asia_443 nodes")
     args = parser.parse_args()
 
     specs = load_source_specs(args.sources)
@@ -1562,6 +1789,8 @@ def main() -> int:
         mode=args.mode,
         per_region=args.per_region,
         colo_map=colo_map,
+        enable_globalping=not args.no_globalping,
+        gp_max_asia_ms=args.gp_max_asia_ms,
     )
 
     elapsed = time.perf_counter() - t0
