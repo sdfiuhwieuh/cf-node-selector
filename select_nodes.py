@@ -1322,6 +1322,28 @@ def select_fast_cn_443(nodes: list[CandidateNode], per_isp: int = 10) -> list[tu
 
 GLOBALPING_API = "https://api.globalping.io/v1/measurements"
 GLOBALPING_ISP_ASN = {"ct": 4134, "cu": 4837, "cmcc": 9808}
+# Telecom HTTP proxy traffic suffers heavy congestion on SIN/FRA despite low SYN-ACK RTT; prefer NRT/HKG/TPE/ICN -> US-West -> SIN -> other.
+_GP_FAST_COLO_CT_CU = frozenset({"NRT", "KIX", "ICN", "PUS", "HKG", "MFM", "TPE", "KHH"})
+_GP_FAST_COLO_CMCC = frozenset({"HKG", "MFM", "TPE", "KHH", "NRT", "KIX", "ICN", "PUS", "SIN", "KUL"})
+_GP_USW_COLOS = frozenset({"SJC", "LAX", "SEA", "SFO", "PAO", "PDX", "SAN"})
+_GP_SIN_COLOS = frozenset({"SIN", "KUL"})
+
+
+def _globalping_colo_rank(isp: str, colo: str) -> int:
+    c = (colo or "").upper().strip()
+    if isp == "cmcc":
+        if c in _GP_FAST_COLO_CMCC:
+            return 0
+        if c in _GP_USW_COLOS:
+            return 1
+        return 2
+    if c in _GP_FAST_COLO_CT_CU:
+        return 0
+    if c in _GP_USW_COLOS:
+        return 1
+    if c in _GP_SIN_COLOS:
+        return 2
+    return 3
 
 
 def _globalping_measure(ip: str, isps: list[str], timeout: float = 12.0) -> tuple[dict[str, dict], bool]:
@@ -1399,6 +1421,8 @@ def refine_with_globalping(
     max_fast_tcp_ms: float = 250.0,
     max_asia_tcp_ms: float = 200.0,
     max_fast_probe_per_isp: int = 15,
+    max_ct_probe: int = 25,
+    max_generic_probe: int = 10,
     max_asia_probe: int = 12,
     measure_fn=None,
 ) -> tuple[list[tuple[str, CandidateNode]], list[CandidateNode], dict[tuple[str, str], dict], dict]:
@@ -1431,31 +1455,37 @@ def refine_with_globalping(
                     out[ip] = res
         return out
 
-    # 1. Per-ISP fast_443 check (each ISP probed only by its own China ASN probe: <= 45 measurements).
+    # 1. Per-ISP fast_443 check (CT probes 25 to find NRT ahead of congested SIN; generic probed via CT: <= 101 total w/ asia).
     fast_by_isp: dict[str, list[CandidateNode]] = {"ct": [], "cu": [], "cmcc": [], "generic": []}
     for isp, n in fast_items:
         fast_by_isp.setdefault(isp, []).append(n)
     ip_isps: dict[str, list[str]] = {}
+    probe_limits = {"ct": max_ct_probe, "cu": max_fast_probe_per_isp, "cmcc": max_fast_probe_per_isp}
     for isp in ("ct", "cu", "cmcc"):
-        for n in fast_by_isp[isp][:max_fast_probe_per_isp]:
+        for n in fast_by_isp[isp][:probe_limits[isp]]:
             ip_isps.setdefault(n.ip, []).append(isp)
+    for n in fast_by_isp["generic"][:max_generic_probe]:
+        if "ct" not in ip_isps.get(n.ip, []):
+            ip_isps.setdefault(n.ip, []).append("ct")
     fast_res = run_batch(list(ip_isps.items()))
 
     refined_fast: list[tuple[str, CandidateNode]] = []
-    for isp in ("ct", "cu", "cmcc"):
-        tested_ok: list[tuple[float, float, CandidateNode]] = []
+    for isp in ("ct", "cu", "cmcc", "generic"):
+        probe_isp = "ct" if isp == "generic" else isp
+        tested_ok: list[tuple[int, float, float, CandidateNode]] = []
         untested: list[CandidateNode] = []
         for n in fast_by_isp[isp]:
-            info = (fast_res.get(n.ip) or {}).get(isp)
+            info = (fast_res.get(n.ip) or {}).get(probe_isp)
             if info:
                 cn_stats[(n.ip, isp)] = info
                 summary["fast_verified"] += 1
                 if info["tcp_ms"] <= max_fast_tcp_ms:
-                    tested_ok.append((info["tcp_ms"], info["tls_ms"], n))
+                    rank = _globalping_colo_rank(probe_isp, info.get("colo", ""))
+                    tested_ok.append((rank, info["tcp_ms"], info["tls_ms"], n))
             else:
                 untested.append(n)
-        tested_ok.sort(key=lambda x: (x[0], x[1]))
-        chosen = [n for _, _, n in tested_ok[:per_isp_final]]
+        tested_ok.sort(key=lambda x: (x[0], x[1], x[2]))
+        chosen = [n for _, _, _, n in tested_ok[:per_isp_final]]
         if len(chosen) < 3:
             chosen_ips = {n.ip for n in chosen}
             for n in untested:
@@ -1465,7 +1495,6 @@ def refine_with_globalping(
                 if len(chosen) >= per_isp_final:
                     break
         refined_fast.extend((isp, n) for n in chosen)
-    refined_fast.extend(("generic", n) for n in fast_by_isp["generic"][:per_isp_final])
 
     # 2. asia_443 cross-ISP check (top 12 candidates across CT/CU/CMCC: <= 36 measurements).
     asia_jobs = [(n.ip, ["ct", "cu", "cmcc"]) for n in asia_candidates[:max_asia_probe]]
@@ -1615,7 +1644,7 @@ def write_outputs(
     gp_summary: dict = {"enabled": False}
     if enable_globalping:
         asia_candidates = select_asia_usw_443(qualified_all, per_region=4, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
-        fast_candidates = select_fast_cn_443(qualified_all, per_isp=15)
+        fast_candidates = select_fast_cn_443(qualified_all, per_isp=25)
         fast_443_items, asia_443_nodes, cn_stats, gp_summary = refine_with_globalping(
             fast_candidates,
             asia_candidates,

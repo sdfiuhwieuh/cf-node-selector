@@ -375,8 +375,8 @@ class SelectNodesTests(unittest.TestCase):
         r_fast, r_asia, cn_stats, gp_sum = sn.refine_with_globalping(
             fast, asia, measure_fn=fake_measure, max_fast_tcp_ms=250.0, max_asia_tcp_ms=200.0
         )
-        self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.155.159", "172.64.229.71"])
-        self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.155.159:443#电信01 | SIN | 63ms")
+        self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.229.71", "172.64.155.159"])
+        self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.229.71:443#电信01 | NRT | 122ms")
         self.assertNotIn("78.105.183.2", [n.ip for n in r_asia])
         self.assertEqual(gp_sum["asia_dropped"], 1)
 
