@@ -1485,6 +1485,11 @@ def refine_with_globalping(
             else:
                 untested.append(n)
         tested_ok.sort(key=lambda x: (x[0], x[1], x[2]))
+        # Drop congested CF SIN/FRA (rank >= 2) for Telecom/generic whenever better colos exist.
+        if probe_isp == "ct":
+            non_sin = [x for x in tested_ok if x[0] < 2]
+            if non_sin:
+                tested_ok = non_sin
         chosen = [n for _, _, _, n in tested_ok[:per_isp_final]]
         if len(chosen) < 3:
             chosen_ips = {n.ip for n in chosen}
@@ -1645,14 +1650,11 @@ def build_ct_hot_fast_list(
         if not px_chosen and (rate_limited or not cn_stats):
             px_chosen = px_untested
 
-        # For SG, prefer low-latency ProxyIPs ahead of congested CF SIN; for other regions prefer CF first then ProxyIP fill.
-        ordered = (px_chosen + cf_cands) if cc == "SG" else (cf_cands + px_chosen)
+        # For SG, use only verified low-latency ProxyIPs (skip congested CF SIN); for other regions prefer CF first then ProxyIP fill.
+        ordered = px_chosen if cc == "SG" else (cf_cands + px_chosen)
         count = 0
         for n in ordered:
             if n.ip in used_ips:
-                continue
-            gp = cn_stats.get((n.ip, "ct"))
-            if cc == "SG" and n.is_cf and gp and gp.get("tcp_ms", 0) > max_tcp_ms:
                 continue
             used_ips.add(n.ip)
             out.append(("ct", n))

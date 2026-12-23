@@ -375,15 +375,15 @@ class SelectNodesTests(unittest.TestCase):
         r_fast, r_asia, cn_stats, gp_sum = sn.refine_with_globalping(
             fast, asia, measure_fn=fake_measure, max_fast_tcp_ms=250.0, max_asia_tcp_ms=200.0
         )
-        self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.229.71", "172.64.155.159"])
+        self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.229.71"])
         self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.229.71:443#电信01 | 日本")
         self.assertNotIn("78.105.183.2", [n.ip for n in r_asia])
         self.assertEqual(gp_sum["asia_dropped"], 1)
 
-        # Hot-region fast_ct_443 builder prefers low-latency SG ProxyIP over CF SIN and drops >300ms ProxyIPs.
+        # Hot-region fast_ct_443 builder skips congested CF SIN for SG and drops >300ms ProxyIPs.
         ct_cf = [
             sn.CandidateNode("172.64.229.71", 443, True, isp_tags={"ct"}),     # NRT -> JP
-            sn.CandidateNode("172.64.155.159", 443, True, isp_tags={"ct"}),    # SIN -> SG
+            sn.CandidateNode("172.64.155.159", 443, True, isp_tags={"ct"}),    # SIN -> SG (skipped)
         ]
         qualified = [
             *ct_cf,
@@ -408,7 +408,6 @@ class SelectNodesTests(unittest.TestCase):
                 "172.64.229.71:443#电信02 | 日本",
                 "123.111.169.70:443#电信03 | 韩国",
                 "203.0.113.10:443#电信04 | 新加坡",
-                "172.64.155.159:443#电信05 | 新加坡",
             ],
         )
 
