@@ -1,30 +1,30 @@
 {
-  "updated_utc": "2026-12-23T08:30:55Z",
+  "updated_utc": "2026-12-23T08:48:02Z",
   "mode": "b2",
   "summary": {
     "sources_ok": 48,
     "sources_total": 48,
-    "raw_unique_entries": 2408,
-    "expanded_candidates": 2472,
-    "stage1_verified": 1369,
-    "stage2_measured": 1350,
+    "raw_unique_entries": 2397,
+    "expanded_candidates": 2465,
+    "stage1_verified": 1363,
+    "stage2_measured": 1349,
     "selected_top20": 20,
-    "selected_best": 1288,
-    "selected_cf": 693,
-    "selected_proxyip": 595,
+    "selected_best": 1290,
+    "selected_cf": 679,
+    "selected_proxyip": 611,
     "selected_ipv6": 0,
-    "selected_region_top5": 235,
-    "selected_asia_443": 6,
+    "selected_region_top5": 236,
+    "selected_asia_443": 4,
     "selected_fast_443": 40,
     "selected_fast_ct_443": 20,
     "selected_fast_cu_443": 20,
     "selected_fast_cmcc_443": 20,
     "globalping": {
       "enabled": true,
-      "probes_sent": 66,
+      "probes_sent": 80,
       "rate_limited": false,
-      "fast_verified": 45,
-      "asia_verified": 7,
+      "fast_verified": 65,
+      "asia_verified": 5,
       "asia_dropped": 0
     },
     "regions": {
@@ -35,63 +35,65 @@
       "SG": 5,
       "US": 5,
       "MO": 1,
-      "VN": 3,
       "MX": 4,
-      "AU": 5,
+      "VN": 3,
       "DO": 1,
-      "ID": 4,
-      "NZ": 1,
-      "FR": 5,
-      "ES": 5,
       "DE": 5,
-      "NL": 5,
+      "AE": 5,
+      "ES": 5,
       "PT": 1,
-      "AT": 5,
-      "NO": 2,
-      "CZ": 5,
-      "TH": 4,
+      "AU": 5,
+      "FR": 5,
+      "NL": 5,
       "CH": 5,
-      "HU": 3,
-      "DK": 5,
+      "NO": 2,
       "SE": 5,
-      "IL": 5,
       "PL": 5,
-      "LT": 5,
+      "PH": 1,
+      "AT": 5,
+      "CZ": 5,
+      "ID": 4,
+      "DK": 5,
+      "HU": 3,
+      "NZ": 1,
+      "EE": 5,
       "LV": 5,
       "TR": 5,
-      "RU": 5,
-      "MD": 5,
-      "CY": 3,
       "FI": 5,
-      "AZ": 1,
-      "AM": 3,
+      "CY": 3,
+      "RU": 5,
+      "LT": 5,
+      "TH": 4,
+      "MD": 5,
+      "IN": 5,
       "RO": 5,
       "KZ": 5,
+      "AZ": 1,
+      "SA": 1,
+      "AM": 3,
       "IT": 5,
-      "AE": 5,
       "BE": 3,
-      "PH": 1,
-      "GB": 5,
-      "IN": 5,
       "GE": 1,
       "IE": 5,
       "MY": 5,
       "CA": 5,
       "NG": 1,
-      "BG": 5,
-      "BR": 2,
-      "EE": 5,
-      "IS": 2,
-      "RS": 5,
-      "AL": 1,
-      "BY": 1,
-      "GR": 5,
-      "CL": 1,
+      "GB": 5,
       "SK": 1,
+      "BR": 2,
+      "BY": 1,
+      "LU": 1,
+      "BG": 5,
+      "RS": 5,
+      "IS": 3,
+      "IL": 3,
+      "AL": 1,
+      "GR": 5,
       "AR": 1,
+      "CL": 1,
       "EG": 1,
-      "KG": 1,
-      "ZA": 2
+      "ZA": 2,
+      "KG": 1
     },
     "regions_zh": {
       "香港": 5,
@@ -101,66 +103,73 @@
       "新加坡": 5,
       "美国": 5,
       "澳门": 1,
-      "越南": 3,
       "墨西哥": 4,
-      "澳大利亚": 5,
+      "越南": 3,
       "多米尼加": 1,
-      "印度尼西亚": 4,
-      "新西兰": 1,
-      "法国": 5,
-      "西班牙": 5,
       "德国": 5,
-      "荷兰": 5,
+      "阿联酋": 5,
+      "西班牙": 5,
       "葡萄牙": 1,
-      "奥地利": 5,
-      "挪威": 2,
-      "捷克": 5,
-      "泰国": 4,
+      "澳大利亚": 5,
+      "法国": 5,
+      "荷兰": 5,
       "瑞士": 5,
-      "匈牙利": 3,
-      "丹麦": 5,
+      "挪威": 2,
       "瑞典": 5,
-      "以色列": 5,
       "波兰": 5,
-      "立陶宛": 5,
+      "菲律宾": 1,
+      "奥地利": 5,
+      "捷克": 5,
+      "印度尼西亚": 4,
+      "丹麦": 5,
+      "匈牙利": 3,
+      "新西兰": 1,
+      "爱沙尼亚": 5,
       "拉脱维亚": 5,
       "土耳其": 5,
-      "俄罗斯": 5,
-      "摩尔多瓦": 5,
-      "塞浦路斯": 3,
       "芬兰": 5,
-      "阿塞拜疆": 1,
-      "亚美尼亚": 3,
+      "塞浦路斯": 3,
+      "俄罗斯": 5,
+      "立陶宛": 5,
+      "泰国": 4,
+      "摩尔多瓦": 5,
+      "印度": 5,
       "罗马尼亚": 5,
       "哈萨克斯坦": 5,
+      "阿塞拜疆": 1,
+      "沙特阿拉伯": 1,
+      "亚美尼亚": 3,
       "意大利": 5,
-      "阿联酋": 5,
       "比利时": 3,
-      "菲律宾": 1,
-      "英国": 5,
-      "印度": 5,
       "格鲁吉亚": 1,
       "爱尔兰": 5,
       "马来西亚": 5,
       "加拿大": 5,
       "尼日利亚": 1,
-      "保加利亚": 5,
-      "巴西": 2,
-      "爱沙尼亚": 5,
-      "冰岛": 2,
-      "塞尔维亚": 5,
-      "阿尔巴尼亚": 1,
-      "白俄罗斯": 1,
-      "希腊": 5,
-      "智利": 1,
+      "英国": 5,
       "斯洛伐克": 1,
+      "巴西": 2,
+      "白俄罗斯": 1,
+      "卢森堡": 1,
+      "保加利亚": 5,
+      "塞尔维亚": 5,
+      "冰岛": 3,
+      "以色列": 3,
+      "阿尔巴尼亚": 1,
+      "希腊": 5,
       "阿根廷": 1,
+      "智利": 1,
       "埃及": 1,
-      "吉尔吉斯斯坦": 1,
-      "南非": 2
+      "南非": 2,
+      "吉尔吉斯斯坦": 1
     }
   },
   "sources": [
+    {
+      "url": "https://bestcf.pages.dev/uouin/all.txt",
+      "ok": true,
+      "parsed": 40
+    },
     {
       "url": "https://bestcf.pages.dev/wetest/ipv4.txt",
       "ok": true,
@@ -172,19 +181,9 @@
       "parsed": 10
     },
     {
-      "url": "https://bestcf.pages.dev/uouin/all.txt",
+      "url": "https://raw.githubusercontent.com/xingpingcn/enhanced-FaaS-in-China/main/Cf.json",
       "ok": true,
-      "parsed": 40
-    },
-    {
-      "url": "https://vps789.com/openApi/cfIpTop20",
-      "ok": true,
-      "parsed": 20
-    },
-    {
-      "url": "https://vps789.com/openApi/cfIpApi",
-      "ok": true,
-      "parsed": 20
+      "parsed": 10
     },
     {
       "url": "https://ipdb.api.030101.xyz/?type=bestcfv6",
@@ -192,14 +191,9 @@
       "parsed": 10
     },
     {
-      "url": "https://raw.githubusercontent.com/xingpingcn/enhanced-FaaS-in-China/main/Cf.json",
+      "url": "https://bestcf.pages.dev/gslege/NL.txt",
       "ok": true,
-      "parsed": 10
-    },
-    {
-      "url": "https://bestcf.pages.dev/cfyes/ipv4.txt",
-      "ok": true,
-      "parsed": 15
+      "parsed": 18
     },
     {
       "url": "https://bestcf.pages.dev/gslege/DE.txt",
@@ -212,9 +206,14 @@
       "parsed": 20
     },
     {
-      "url": "https://bestcf.pages.dev/gslege/NL.txt",
+      "url": "https://vps789.com/openApi/cfIpApi",
       "ok": true,
-      "parsed": 18
+      "parsed": 20
+    },
+    {
+      "url": "https://vps789.com/openApi/cfIpTop20",
+      "ok": true,
+      "parsed": 20
     },
     {
       "url": "https://bestcf.pages.dev/gslege/US.txt",
@@ -222,9 +221,9 @@
       "parsed": 20
     },
     {
-      "url": "https://bestcf.pages.dev/cfyes/ipv6.txt",
+      "url": "https://addressesapi.090227.xyz/cmcc",
       "ok": true,
-      "parsed": 15
+      "parsed": 6
     },
     {
       "url": "https://bestcf.pages.dev/vvhan/ipv4.txt",
@@ -232,29 +231,9 @@
       "parsed": 30
     },
     {
-      "url": "https://bestcf.pages.dev/nirevil/ipv6.txt",
-      "ok": true,
-      "parsed": 5
-    },
-    {
-      "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
-      "ok": true,
-      "parsed": 13
-    },
-    {
-      "url": "https://bestcf.pages.dev/vps789/top100.txt",
-      "ok": true,
-      "parsed": 100
-    },
-    {
       "url": "https://bestcf.pages.dev/ircf/ipv4.txt",
       "ok": true,
       "parsed": 15
-    },
-    {
-      "url": "https://bestcf.pages.dev/domain/all.txt",
-      "ok": true,
-      "parsed": 82
     },
     {
       "url": "https://bestcf.pages.dev/entryip/50.txt",
@@ -262,29 +241,19 @@
       "parsed": 51
     },
     {
-      "url": "https://addressesapi.090227.xyz/cmcc",
-      "ok": true,
-      "parsed": 6
-    },
-    {
-      "url": "https://bestcf.pages.dev/domain/qms/all.txt",
-      "ok": true,
-      "parsed": 7
-    },
-    {
-      "url": "https://bestcf.pages.dev/domain/wuya/all.txt",
-      "ok": true,
-      "parsed": 43
-    },
-    {
       "url": "https://addressesapi.090227.xyz/ct",
       "ok": true,
       "parsed": 6
     },
     {
-      "url": "https://bestcf.pages.dev/random-region/mix2.txt",
+      "url": "https://bestcf.pages.dev/nirevil/ipv6.txt",
       "ok": true,
-      "parsed": 412
+      "parsed": 5
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/all.txt",
+      "ok": true,
+      "parsed": 82
     },
     {
       "url": "https://github.com/DustinWin/BestCF/releases/download/bestcf/ctcc-ip.txt",
@@ -292,14 +261,9 @@
       "parsed": 31
     },
     {
-      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6",
+      "url": "https://bestcf.pages.dev/cfyes/ipv6.txt",
       "ok": true,
-      "parsed": 20
-    },
-    {
-      "url": "https://bestcf.pages.dev/domain/fiatnorm/all.txt",
-      "ok": true,
-      "parsed": 2
+      "parsed": 15
     },
     {
       "url": "https://github.com/DustinWin/BestCF/releases/download/bestcf/cucc-ip.txt",
@@ -307,14 +271,9 @@
       "parsed": 29
     },
     {
-      "url": "https://bestcf.pages.dev/domain/ircf/all.txt",
+      "url": "https://bestcf.pages.dev/cfyes/ipv4.txt",
       "ok": true,
-      "parsed": 30
-    },
-    {
-      "url": "https://bestcf.pages.dev/lajiao/all.txt",
-      "ok": true,
-      "parsed": 129
+      "parsed": 15
     },
     {
       "url": "https://github.com/DustinWin/BestCF/releases/download/bestcf/cmcc-ip.txt",
@@ -322,9 +281,39 @@
       "parsed": 33
     },
     {
-      "url": "https://raw.githubusercontent.com/ymyuuu/IPDB/main/BestProxy/proxy.txt",
+      "url": "https://bestcf.pages.dev/vps789/top100.txt",
       "ok": true,
-      "parsed": 723
+      "parsed": 100
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/qms/all.txt",
+      "ok": true,
+      "parsed": 7
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/ygkkk/all.txt",
+      "ok": true,
+      "parsed": 13
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/ircf/all.txt",
+      "ok": true,
+      "parsed": 30
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/wuya/all.txt",
+      "ok": true,
+      "parsed": 43
+    },
+    {
+      "url": "https://bestcf.pages.dev/domain/fiatnorm/all.txt",
+      "ok": true,
+      "parsed": 2
+    },
+    {
+      "url": "https://bestcf.pages.dev/lajiao/all.txt",
+      "ok": true,
+      "parsed": 129
     },
     {
       "url": "https://bestcf.pages.dev/cmliu2/all.txt",
@@ -332,9 +321,19 @@
       "parsed": 20
     },
     {
-      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4",
+      "url": "https://raw.githubusercontent.com/ymyuuu/IPDB/main/BestProxy/proxy.txt",
       "ok": true,
-      "parsed": 20
+      "parsed": 723
+    },
+    {
+      "url": "https://bestcf.pages.dev/yutian/all.txt",
+      "ok": true,
+      "parsed": 50
+    },
+    {
+      "url": "https://bestcf.pages.dev/tiancheng2/all.txt",
+      "ok": true,
+      "parsed": 66
     },
     {
       "url": "https://bestcf.pages.dev/tiancheng/all.txt",
@@ -347,9 +346,9 @@
       "parsed": 60
     },
     {
-      "url": "https://bestcf.pages.dev/tiancheng2/all.txt",
+      "url": "https://bestcf.pages.dev/kristi/all.txt",
       "ok": true,
-      "parsed": 66
+      "parsed": 35
     },
     {
       "url": "https://bestcf.pages.dev/moistr/all.txt",
@@ -357,19 +356,19 @@
       "parsed": 36
     },
     {
+      "url": "https://bestcf.pages.dev/xinyitang3/ipv4.txt",
+      "ok": true,
+      "parsed": 20
+    },
+    {
       "url": "https://bestcf.pages.dev/luoli/all.txt",
       "ok": true,
       "parsed": 31
     },
     {
-      "url": "https://bestcf.pages.dev/yutian/all.txt",
+      "url": "https://bestcf.pages.dev/random-region/mix2.txt",
       "ok": true,
-      "parsed": 50
-    },
-    {
-      "url": "https://bestcf.pages.dev/xinyitang3/ipv4.txt",
-      "ok": true,
-      "parsed": 20
+      "parsed": 412
     },
     {
       "url": "https://bestcf.pages.dev/lzj/all.txt",
@@ -377,14 +376,19 @@
       "parsed": 50
     },
     {
-      "url": "https://bestcf.pages.dev/kristi/all.txt",
-      "ok": true,
-      "parsed": 35
-    },
-    {
       "url": "https://github.com/DustinWin/BestCF/releases/download/bestcf/proxy-ip.txt",
       "ok": true,
       "parsed": 5
+    },
+    {
+      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4",
+      "ok": true,
+      "parsed": 20
+    },
+    {
+      "url": "https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v6",
+      "ok": true,
+      "parsed": 20
     },
     {
       "url": "https://api.hostmonit.com/get_optimization_ip",
@@ -404,36 +408,6 @@
   ],
   "top_best": [
     {
-      "endpoint": "192.220.64.171:443",
-      "type": "proxyip",
-      "country": "US",
-      "country_zh": "美国",
-      "colo": "LAX",
-      "colo_country": "US",
-      "ip_country": "US",
-      "isp": [],
-      "ttfb_ms": 92.2,
-      "jitter_ms": 2.8,
-      "clean_score": 100,
-      "speed_mbps": 40.94,
-      "score": 631.71
-    },
-    {
-      "endpoint": "131.143.251.154:443",
-      "type": "proxyip",
-      "country": "US",
-      "country_zh": "美国",
-      "colo": "LAX",
-      "colo_country": "US",
-      "ip_country": "US",
-      "isp": [],
-      "ttfb_ms": 100.2,
-      "jitter_ms": 3.4,
-      "clean_score": 100,
-      "speed_mbps": 5.0,
-      "score": 628.22
-    },
-    {
       "endpoint": "208.68.180.106:8443",
       "type": "proxyip",
       "country": "US",
@@ -442,11 +416,26 @@
       "colo_country": "US",
       "ip_country": "US",
       "isp": [],
-      "ttfb_ms": 100.6,
-      "jitter_ms": 3.9,
+      "ttfb_ms": 190.1,
+      "jitter_ms": 6.1,
       "clean_score": 100,
-      "speed_mbps": 18.18,
-      "score": 627.84
+      "speed_mbps": 10.01,
+      "score": 590.94
+    },
+    {
+      "endpoint": "192.220.64.171:443",
+      "type": "proxyip",
+      "country": "US",
+      "country_zh": "美国",
+      "colo": "LAX",
+      "colo_country": "US",
+      "ip_country": "US",
+      "isp": [],
+      "ttfb_ms": 194.9,
+      "jitter_ms": 3.0,
+      "clean_score": 100,
+      "speed_mbps": 7.68,
+      "score": 590.55
     },
     {
       "endpoint": "23.246.167.192:2053",
@@ -457,26 +446,11 @@
       "colo_country": "US",
       "ip_country": "US",
       "isp": [],
-      "ttfb_ms": 100.8,
-      "jitter_ms": 5.7,
+      "ttfb_ms": 199.9,
+      "jitter_ms": 8.3,
       "clean_score": 100,
-      "speed_mbps": 39.38,
-      "score": 626.79
-    },
-    {
-      "endpoint": "45.192.201.140:443",
-      "type": "proxyip",
-      "country": "JP",
-      "country_zh": "日本",
-      "colo": "NRT",
-      "colo_country": "JP",
-      "ip_country": "JP",
-      "isp": [],
-      "ttfb_ms": 485.4,
-      "jitter_ms": 1.8,
-      "clean_score": 100,
-      "speed_mbps": 2.93,
-      "score": 562.02
+      "speed_mbps": 9.95,
+      "score": 585.88
     },
     {
       "endpoint": "177.0.143.74:443",
@@ -487,14 +461,14 @@
       "colo_country": "JP",
       "ip_country": "JP",
       "isp": [],
-      "ttfb_ms": 488.8,
-      "jitter_ms": 4.2,
+      "ttfb_ms": 557.0,
+      "jitter_ms": 1.9,
       "clean_score": 100,
-      "speed_mbps": 3.44,
-      "score": 560.14
+      "speed_mbps": 2.91,
+      "score": 547.66
     },
     {
-      "endpoint": "208.68.182.75:443",
+      "endpoint": "45.192.201.140:443",
       "type": "proxyip",
       "country": "JP",
       "country_zh": "日本",
@@ -502,11 +476,11 @@
       "colo_country": "JP",
       "ip_country": "JP",
       "isp": [],
-      "ttfb_ms": 498.2,
-      "jitter_ms": 9.2,
+      "ttfb_ms": 567.4,
+      "jitter_ms": 8.9,
       "clean_score": 100,
-      "speed_mbps": 3.75,
-      "score": 555.77
+      "speed_mbps": 1.45,
+      "score": 542.08
     },
     {
       "endpoint": "155.117.155.95:443",
@@ -517,11 +491,26 @@
       "colo_country": "JP",
       "ip_country": "JP",
       "isp": [],
-      "ttfb_ms": 513.0,
-      "jitter_ms": 16.6,
+      "ttfb_ms": 566.4,
+      "jitter_ms": 9.5,
       "clean_score": 100,
-      "speed_mbps": 3.44,
-      "score": 549.08
+      "speed_mbps": 2.95,
+      "score": 541.95
+    },
+    {
+      "endpoint": "208.68.182.75:443",
+      "type": "proxyip",
+      "country": "JP",
+      "country_zh": "日本",
+      "colo": "NRT",
+      "colo_country": "JP",
+      "ip_country": "JP",
+      "isp": [],
+      "ttfb_ms": 573.5,
+      "jitter_ms": 13.8,
+      "clean_score": 100,
+      "speed_mbps": 2.84,
+      "score": 538.38
     },
     {
       "endpoint": "126.217.78.118:443",
@@ -532,101 +521,26 @@
       "colo_country": "JP",
       "ip_country": "JP",
       "isp": [],
-      "ttfb_ms": 548.4,
-      "jitter_ms": 3.8,
+      "ttfb_ms": 616.9,
+      "jitter_ms": 4.9,
       "clean_score": 100,
-      "speed_mbps": 2.94,
-      "score": 548.44
+      "speed_mbps": 2.3,
+      "score": 534.16
     },
     {
-      "endpoint": "213.210.4.93:8443",
+      "endpoint": "141.11.138.19:443",
       "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
+      "country": "JP",
+      "country_zh": "日本",
+      "colo": "NRT",
+      "colo_country": "JP",
+      "ip_country": "JP",
       "isp": [],
-      "ttfb_ms": 600.5,
-      "jitter_ms": 1.3,
-      "clean_score": 100,
-      "speed_mbps": 2.57,
-      "score": 539.23
-    },
-    {
-      "endpoint": "141.11.86.150:8443",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 601.8,
-      "jitter_ms": 1.1,
-      "clean_score": 100,
-      "speed_mbps": 2.71,
-      "score": 539.1
-    },
-    {
-      "endpoint": "151.242.188.203:443",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 603.9,
-      "jitter_ms": 2.1,
-      "clean_score": 100,
-      "speed_mbps": 2.69,
-      "score": 538.15
-    },
-    {
-      "endpoint": "151.242.188.249:443",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 607.6,
-      "jitter_ms": 1.5,
-      "clean_score": 100,
-      "speed_mbps": 2.68,
-      "score": 537.73
-    },
-    {
-      "endpoint": "85.237.206.200:2087",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 608.9,
-      "jitter_ms": 1.3,
+      "ttfb_ms": 625.5,
+      "jitter_ms": 9.9,
       "clean_score": 100,
       "speed_mbps": 2.7,
-      "score": 537.56
-    },
-    {
-      "endpoint": "78.105.183.2:443",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 604.9,
-      "jitter_ms": 3.5,
-      "clean_score": 100,
-      "speed_mbps": 2.59,
-      "score": 537.27
+      "score": 529.96
     },
     {
       "endpoint": "140.235.39.188:8443",
@@ -637,26 +551,11 @@
       "colo_country": "TW",
       "ip_country": "TW",
       "isp": [],
-      "ttfb_ms": 607.5,
-      "jitter_ms": 3.5,
+      "ttfb_ms": 674.6,
+      "jitter_ms": 5.8,
       "clean_score": 100,
-      "speed_mbps": 2.58,
-      "score": 536.77
-    },
-    {
-      "endpoint": "151.242.189.231:443",
-      "type": "proxyip",
-      "country": "TW",
-      "country_zh": "台湾",
-      "colo": "TPE",
-      "colo_country": "TW",
-      "ip_country": "TW",
-      "isp": [],
-      "ttfb_ms": 604.8,
-      "jitter_ms": 4.6,
-      "clean_score": 100,
-      "speed_mbps": 2.68,
-      "score": 536.75
+      "speed_mbps": 2.42,
+      "score": 522.19
     },
     {
       "endpoint": "154.40.60.193:443",
@@ -667,14 +566,14 @@
       "colo_country": "TW",
       "ip_country": "TW",
       "isp": [],
-      "ttfb_ms": 609.6,
-      "jitter_ms": 2.9,
+      "ttfb_ms": 681.7,
+      "jitter_ms": 3.0,
       "clean_score": 100,
-      "speed_mbps": 2.69,
-      "score": 536.63
+      "speed_mbps": 2.37,
+      "score": 522.15
     },
     {
-      "endpoint": "154.40.60.126:443",
+      "endpoint": "151.242.188.203:443",
       "type": "proxyip",
       "country": "TW",
       "country_zh": "台湾",
@@ -682,11 +581,26 @@
       "colo_country": "TW",
       "ip_country": "TW",
       "isp": [],
-      "ttfb_ms": 609.2,
-      "jitter_ms": 3.9,
+      "ttfb_ms": 676.4,
+      "jitter_ms": 5.9,
       "clean_score": 100,
-      "speed_mbps": 2.9,
-      "score": 536.18
+      "speed_mbps": 2.44,
+      "score": 521.75
+    },
+    {
+      "endpoint": "141.11.86.150:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 674.3,
+      "jitter_ms": 7.1,
+      "clean_score": 100,
+      "speed_mbps": 2.38,
+      "score": 521.6
     },
     {
       "endpoint": "151.242.188.209:443",
@@ -697,11 +611,101 @@
       "colo_country": "TW",
       "ip_country": "TW",
       "isp": [],
-      "ttfb_ms": 609.5,
-      "jitter_ms": 4.1,
+      "ttfb_ms": 678.2,
+      "jitter_ms": 6.1,
       "clean_score": 100,
-      "speed_mbps": 2.34,
-      "score": 536.04
+      "speed_mbps": 2.02,
+      "score": 521.33
+    },
+    {
+      "endpoint": "154.40.60.126:443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 683.9,
+      "jitter_ms": 4.0,
+      "clean_score": 100,
+      "speed_mbps": 2.29,
+      "score": 521.22
+    },
+    {
+      "endpoint": "151.242.189.231:443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 679.6,
+      "jitter_ms": 6.5,
+      "clean_score": 100,
+      "speed_mbps": 2.37,
+      "score": 520.83
+    },
+    {
+      "endpoint": "151.242.188.249:443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 690.0,
+      "jitter_ms": 6.5,
+      "clean_score": 100,
+      "speed_mbps": 2.36,
+      "score": 518.74
+    },
+    {
+      "endpoint": "78.105.183.2:443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 680.9,
+      "jitter_ms": 10.6,
+      "clean_score": 100,
+      "speed_mbps": 2.31,
+      "score": 518.52
+    },
+    {
+      "endpoint": "213.210.4.93:8443",
+      "type": "proxyip",
+      "country": "TW",
+      "country_zh": "台湾",
+      "colo": "TPE",
+      "colo_country": "TW",
+      "ip_country": "TW",
+      "isp": [],
+      "ttfb_ms": 689.3,
+      "jitter_ms": 13.4,
+      "clean_score": 100,
+      "speed_mbps": 2.4,
+      "score": 515.43
+    },
+    {
+      "endpoint": "131.143.251.154:443",
+      "type": "proxyip",
+      "country": "US",
+      "country_zh": "美国",
+      "colo": "LAX",
+      "colo_country": "US",
+      "ip_country": "US",
+      "isp": [],
+      "ttfb_ms": 270.9,
+      "jitter_ms": 97.6,
+      "clean_score": 100,
+      "speed_mbps": 6.82,
+      "score": 512.84
     }
   ]
 }
