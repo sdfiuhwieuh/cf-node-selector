@@ -177,6 +177,7 @@ class CandidateNode:
     jitter_ms: float = 0.0
     colo: str = ""
     ip_country: str = ""
+    asn: str = ""
     clean_score: int | None = None
     speed_mbps: float = 0.0
     dl_bytes: int = 0
@@ -1172,12 +1173,16 @@ def verify_proxy_countries(nodes: list[CandidateNode], batch_size: int = 100, ti
 
     for node in nodes:
         if node.is_cf:
+            node.asn = "AS13335"
             node.clean_score = compute_clean_score(None, is_cf=True)
         elif node.ip in ip_meta:
             row = ip_meta[node.ip]
             cc = str(row.get("countryCode") or "").upper().strip()
             if cc:
                 node.ip_country = cc
+            raw_as = str(row.get("as") or "").strip()
+            if raw_as:
+                node.asn = raw_as.split()[0].upper()
             node.clean_score = compute_clean_score(row, is_cf=False)
 
 
@@ -1460,11 +1465,11 @@ def refine_with_globalping(
     for isp, n in fast_items:
         fast_by_isp.setdefault(isp, []).append(n)
     ip_isps: dict[str, list[str]] = {}
-    probe_limits = {"ct": min(max_ct_probe, 20), "cu": min(max_fast_probe_per_isp, 10), "cmcc": min(max_fast_probe_per_isp, 10)}
+    probe_limits = {"ct": min(max_ct_probe, 15), "cu": min(max_fast_probe_per_isp, 8), "cmcc": min(max_fast_probe_per_isp, 8)}
     for isp in ("ct", "cu", "cmcc"):
         for n in fast_by_isp[isp][:probe_limits[isp]]:
             ip_isps.setdefault(n.ip, []).append(isp)
-    for n in fast_by_isp["generic"][:max_generic_probe]:
+    for n in fast_by_isp["generic"][:min(max_generic_probe, 8)]:
         if "ct" not in ip_isps.get(n.ip, []):
             ip_isps.setdefault(n.ip, []).append("ct")
     fast_res = run_batch(list(ip_isps.items()))
@@ -1541,11 +1546,226 @@ def refine_with_globalping(
     for cc in ASIA_PRIORITY_REGIONS:
         refined_asia.extend(buckets[cc])
     refined_asia.extend(us_west)
-    # Also attach any CT probe data collected during asia_443 checks so hot-region CT builder can reuse it without double-probing.
+    # Also attach all multi-ISP probe data collected during asia_443 checks so downstream builders reuse them.
     for ip, info_map in asia_res.items():
-        if "ct" in info_map and (ip, "ct") not in cn_stats:
-            cn_stats[(ip, "ct")] = info_map["ct"]
+        for isp_k, info in info_map.items():
+            if (ip, isp_k) not in cn_stats:
+                cn_stats[(ip, isp_k)] = info
     return refined_fast, refined_asia, cn_stats, summary
+
+
+def load_ip_history(path: Path, max_age_hours: float = 168.0) -> dict[str, dict]:
+    """Load rolling 7-day ip:port stability history, pruning stale entries."""
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    now = datetime.now(timezone.utc)
+    kept: dict[str, dict] = {}
+    for key, entry in raw.items():
+        if not isinstance(entry, dict):
+            continue
+        ts_raw = str(entry.get("last_seen") or "")
+        try:
+            ts = datetime.strptime(ts_raw, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            if (now - ts).total_seconds() > max_age_hours * 3600:
+                continue
+        except ValueError:
+            continue
+        kept[str(key)] = {
+            "streak": max(1, int(entry.get("streak") or 1)),
+            "ok_runs": max(1, int(entry.get("ok_runs") or 1)),
+            "avg_ms": float(entry.get("avg_ms") or 0.0),
+            "last_seen": ts_raw,
+        }
+    return kept
+
+
+def update_ip_history(
+    history: dict[str, dict],
+    qualified: list[CandidateNode],
+    cn_stats: dict[tuple[str, str], dict] | None = None,
+    max_entries: int = 1500,
+) -> dict[str, dict]:
+    """Advance consecutive streak and EMA latency for every node passing this run."""
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    updated = dict(history)
+    seen_keys: set[str] = set()
+    for n in qualified:
+        key = f"{n.ip}:{n.port}"
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        gp_vals = sorted(
+            info["tcp_ms"]
+            for isp in ("ct", "cu", "cmcc")
+            for info in [(cn_stats or {}).get((n.ip, isp))]
+            if info and info.get("tcp_ms", 0) > 0
+        )
+        cur_ms = gp_vals[len(gp_vals) // 2] if gp_vals else float(n.ttfb_ms or 0.0)
+        prev = history.get(key)
+        if prev:
+            prev_ms = float(prev.get("avg_ms") or 0.0)
+            ema_ms = round((prev_ms * 0.7 + cur_ms * 0.3) if (prev_ms > 0 and cur_ms > 0) else (cur_ms or prev_ms), 1)
+            updated[key] = {
+                "streak": int(prev.get("streak") or 0) + 1,
+                "ok_runs": int(prev.get("ok_runs") or 0) + 1,
+                "avg_ms": ema_ms,
+                "last_seen": now_iso,
+            }
+        else:
+            updated[key] = {"streak": 1, "ok_runs": 1, "avg_ms": round(cur_ms, 1), "last_seen": now_iso}
+    if len(updated) > max_entries:
+        top_keys = sorted(updated.keys(), key=lambda k: (updated[k]["streak"], updated[k]["last_seen"]), reverse=True)[:max_entries]
+        updated = {k: updated[k] for k in top_keys}
+    return updated
+
+
+def build_regions_best(
+    qualified_all: list[CandidateNode],
+    cn_stats: dict[tuple[str, str], dict],
+    history: dict[str, dict],
+    *,
+    regions: tuple[str, ...] = ("HK", "TW", "JP", "KR", "SG", "US"),
+    per_region: int = 5,
+    max_per_asn: int = 2,
+    max_probe_per_region: int = 6,
+    max_median_tcp_ms: float = 260.0,
+    max_extra_probes: int = 90,
+    colo_map: dict[str, str] | None = None,
+    measure_fn=None,
+) -> tuple[list[tuple[str, CandidateNode]], int]:
+    """Select carrier-free top nodes per region using 7-day history streak, ASN cap (<=2), and Globalping 3-ISP median RTT."""
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
+    fn = measure_fn or _globalping_measure
+    by_cc: dict[str, list[CandidateNode]] = {cc: [] for cc in regions}
+    for n in qualified_all:
+        if n.port != 443:
+            continue
+        if n.is_cf:
+            # Skip congested CF SIN for SG; match CF only via its verified Globalping colo.
+            gp_cols = [
+                cmap.get((cn_stats.get((n.ip, isp)) or {}).get("colo", "").upper().strip(), "")
+                for isp in ("ct", "cu", "cmcc")
+            ]
+            cc = next((c for c in gp_cols if c in by_cc), "")
+            if cc == "SG" or not cc:
+                continue
+        else:
+            cc = (n.ip_country or "").upper().strip()
+            if cc not in by_cc:
+                continue
+        by_cc[cc].append(n)
+
+    def pre_sort_key(n: CandidateNode) -> tuple:
+        streak = int((history.get(f"{n.ip}:{n.port}") or {}).get("streak") or 0)
+        return (-(min(streak, 10) // 2), n.ttfb_ms, n.jitter_ms, -(n.clean_score or 0))
+
+    for cc in regions:
+        by_cc[cc].sort(key=pre_sort_key)
+
+    # Probe missing (ip, isp) pairs via Globalping within budget.
+    jobs: list[tuple[str, list[str]]] = []
+    seen_ip: set[str] = set()
+    budget_left = max_extra_probes
+    for cc in regions:
+        for n in by_cc[cc][:max_probe_per_region]:
+            if n.ip in seen_ip or budget_left <= 0:
+                continue
+            missing = [isp for isp in ("ct", "cmcc", "cu") if (n.ip, isp) not in cn_stats]
+            if not missing:
+                continue
+            missing = missing[:budget_left]
+            seen_ip.add(n.ip)
+            jobs.append((n.ip, missing))
+            budget_left -= len(missing)
+
+    probes_sent = 0
+    if jobs and (measure_fn is not None or cn_stats):
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs = {pool.submit(fn, ip, isps): (ip, isps) for ip, isps in jobs}
+            for fut in as_completed(futs):
+                ip, isps = futs[fut]
+                probes_sent += len(isps)
+                try:
+                    res, _ = fut.result()
+                except Exception:
+                    res = {}
+                for isp_k, info in (res or {}).items():
+                    cn_stats[(ip, isp_k)] = info
+
+    def median_tcp(n: CandidateNode) -> float | None:
+        vals = sorted(
+            info["tcp_ms"]
+            for isp in ("ct", "cu", "cmcc")
+            for info in [cn_stats.get((n.ip, isp))]
+            if info and info.get("tcp_ms", 0) > 0
+        )
+        if not vals:
+            return None
+        mid = len(vals) // 2
+        return vals[mid] if len(vals) % 2 == 1 else (vals[mid - 1] + vals[mid]) / 2.0
+
+    out: list[tuple[str, CandidateNode]] = []
+    for cc in regions:
+        cands = by_cc[cc]
+        verified_ok = []
+        fallback = []
+        for n in cands:
+            med = median_tcp(n)
+            streak = int((history.get(f"{n.ip}:{n.port}") or {}).get("streak") or 0)
+            s_bucket = min(streak, 10) // 2
+            if med is not None:
+                fallback.append((-s_bucket, med, -(n.clean_score or 0), n.jitter_ms, n))
+                if med <= max_median_tcp_ms:
+                    verified_ok.append((-s_bucket, med, -(n.clean_score or 0), n.jitter_ms, n))
+            else:
+                fallback.append((-s_bucket, 5000.0 + n.ttfb_ms, -(n.clean_score or 0), n.jitter_ms, n))
+        ranked_pool = verified_ok if len(verified_ok) >= min(per_region, len(cands)) else fallback
+        ranked_pool.sort(key=lambda x: x[:4])
+
+        # Pass 1: enforce max_per_asn (default 2) for provider diversity.
+        chosen: list[CandidateNode] = []
+        asn_counts: dict[str, int] = {}
+        used_ips: set[str] = set()
+        for _, _, _, _, n in ranked_pool:
+            if len(chosen) >= per_region:
+                break
+            asn = (n.asn or "").upper().strip()
+            if asn and max_per_asn > 0 and asn_counts.get(asn, 0) >= max_per_asn:
+                continue
+            if n.ip in used_ips:
+                continue
+            used_ips.add(n.ip)
+            if asn:
+                asn_counts[asn] = asn_counts.get(asn, 0) + 1
+            chosen.append(n)
+        # Pass 2: relax ASN cap only if region still has fewer than per_region nodes.
+        if len(chosen) < per_region:
+            for _, _, _, _, n in ranked_pool:
+                if len(chosen) >= per_region:
+                    break
+                if n.ip in used_ips:
+                    continue
+                used_ips.add(n.ip)
+                chosen.append(n)
+        out.extend((cc, n) for n in chosen)
+    return out, probes_sent
+
+
+def format_regions_best(items: list[tuple[str, CandidateNode]]) -> list[str]:
+    """Format carrier-free regional winners as `host:port#香港01`."""
+    counts: dict[str, int] = {}
+    lines: list[str] = []
+    for cc, node in items:
+        counts[cc] = counts.get(cc, 0) + 1
+        host = f"[{node.ip}]" if ":" in node.ip else node.ip
+        lines.append(f"{host}:{node.port}#{get_country_zh(cc)}{counts[cc]:02d}")
+    return lines
 
 
 HOT_CT_REGIONS = ("HK", "TW", "JP", "KR", "SG", "US")
@@ -1793,6 +2013,27 @@ def write_outputs(
     if ct_hot_items:
         fast_isp_map["ct"] = ct_hot_items + generic_tail
 
+    # Build carrier-free regions_best.txt with 7-day rolling stability + ASN cap (<=2) + 3-ISP Globalping median.
+    hist_path = out_dir / "ip_history.json"
+    history = load_ip_history(hist_path)
+    regions_best_items, rb_probes = build_regions_best(
+        qualified_all,
+        cn_stats,
+        history,
+        regions=HOT_CT_REGIONS,
+        per_region=5,
+        max_per_asn=2,
+        colo_map=cmap,
+        measure_fn=None if enable_globalping else (lambda ip, isps: ({}, False)),
+    )
+    if enable_globalping:
+        gp_summary["regions_best_probes"] = rb_probes
+        gp_summary["probes_sent"] = gp_summary.get("probes_sent", 0) + rb_probes
+    rb_lines = format_regions_best(regions_best_items)
+    (out_dir / "regions_best.txt").write_text("\n".join(rb_lines) + ("\n" if rb_lines else ""), encoding="utf-8")
+    updated_history = update_ip_history(history, qualified_all, cn_stats)
+    hist_path.write_text(json.dumps(updated_history, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
     for filename, items in (
         ("top20.txt", top20_nodes),
         ("best.txt", best_nodes),
@@ -1841,6 +2082,8 @@ def write_outputs(
             "selected_fast_ct_443": len(fast_isp_map["ct"]),
             "selected_fast_cu_443": len(fast_isp_map["cu"]),
             "selected_fast_cmcc_443": len(fast_isp_map["cmcc"]),
+            "selected_regions_best": len(regions_best_items),
+            "history_tracked": len(updated_history),
             "globalping": gp_summary,
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
@@ -1875,6 +2118,7 @@ def write_outputs(
         "region_top5": region_top_nodes,
         "asia_443": asia_443_nodes,
         "fast_443": [n for _, n in fast_443_items],
+        "regions_best": [n for _, n in regions_best_items],
     }
 
 

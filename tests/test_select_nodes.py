@@ -419,6 +419,53 @@ class SelectNodesTests(unittest.TestCase):
         self.assertEqual(len(fb_asia), 4)
         self.assertEqual([n.ip for isp, n in fb_fast if isp == "ct"], ["172.64.229.71", "172.64.155.159", "104.17.1.1"])
 
+    def test_regions_best_history_streak_and_asn_cap(self) -> None:
+        now_iso = sn.datetime.now(sn.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        history = {
+            "43.174.192.1:443": {"streak": 4, "ok_runs": 4, "avg_ms": 90.0, "last_seen": now_iso},
+            "9.9.9.9:443": {"streak": 10, "ok_runs": 10, "avg_ms": 50.0, "last_seen": "2020-01-01T00:00:00Z"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            hp = Path(tmp) / "ip_history.json"
+            hp.write_text(json.dumps(history), encoding="utf-8")
+            loaded = sn.load_ip_history(hp, max_age_hours=168.0)
+            self.assertIn("43.174.192.1:443", loaded)
+            self.assertNotIn("9.9.9.9:443", loaded)
+
+        # 3 SG nodes on AS45102 + 1 SG on AS132203 + 1 CF SIN (must be skipped for SG)
+        nodes = [
+            sn.CandidateNode("43.174.192.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=110),
+            sn.CandidateNode("43.174.193.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=100),
+            sn.CandidateNode("43.174.195.1", 443, False, ip_country="SG", asn="AS45102", clean_score=80, ttfb_ms=105),
+            sn.CandidateNode("104.234.174.130", 443, False, ip_country="SG", asn="AS132203", clean_score=90, ttfb_ms=120),
+            sn.CandidateNode("172.64.155.159", 443, True, colo="SIN", asn="AS13335", clean_score=40),
+            sn.CandidateNode("47.86.176.143", 443, False, ip_country="HK", asn="AS45102", clean_score=90, ttfb_ms=80),
+        ]
+        cn_stats = {
+            ("43.174.192.1", "ct"): {"tcp_ms": 95.0, "tls_ms": 100.0, "colo": "SIN"},
+            ("43.174.193.1", "ct"): {"tcp_ms": 80.0, "tls_ms": 85.0, "colo": "SIN"},
+            ("43.174.195.1", "ct"): {"tcp_ms": 82.0, "tls_ms": 88.0, "colo": "SIN"},
+            ("104.234.174.130", "ct"): {"tcp_ms": 92.0, "tls_ms": 98.0, "colo": "SIN"},
+            ("172.64.155.159", "ct"): {"tcp_ms": 60.0, "tls_ms": 65.0, "colo": "SIN"},
+            ("47.86.176.143", "ct"): {"tcp_ms": 48.0, "tls_ms": 50.0, "colo": "HKG"},
+        }
+        items, _ = sn.build_regions_best(
+            nodes, cn_stats, loaded, regions=("HK", "SG"), per_region=3, max_per_asn=2, measure_fn=lambda ip, isps: ({}, False)
+        )
+        lines = sn.format_regions_best(items)
+        self.assertEqual(
+            lines,
+            [
+                "47.86.176.143:443#香港01",
+                "43.174.192.1:443#新加坡01",     # streak=4 promoted ahead of streak=0
+                "43.174.193.1:443#新加坡02",     # 2nd AS45102 allowed (faster than .195.1)
+                "104.234.174.130:443#新加坡03",  # AS132203 picked ahead of 3rd AS45102
+            ],
+        )
+        updated = sn.update_ip_history(loaded, nodes, cn_stats)
+        self.assertEqual(updated["43.174.192.1:443"]["streak"], 5)
+        self.assertEqual(updated["47.86.176.143:443"]["streak"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
