@@ -1329,17 +1329,23 @@ def format_fast_endpoints(items: list[tuple[str, CandidateNode]]) -> list[str]:
 
 def select_asia_usw_443(
     nodes: list[CandidateNode],
-    per_region: int = 5,
+    per_region: int = 3,
     colo_map: dict[str, str] | None = None,
     min_clean_score: int = 65,
+    max_jitter_ms: float = 50.0,
+    max_ttfb_ms: float = 600.0,
 ) -> list[CandidateNode]:
-    """Select clean non-CF port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus non-CF US-West, requiring clean_score>=min_clean_score."""
+    """Select clean, low-jitter non-CF port-443 endpoints in HK/TW/JP/KR/SG (PoP-matched) plus non-CF US-West."""
     buckets: dict[str, list[CandidateNode]] = {cc: [] for cc in ASIA_PRIORITY_REGIONS}
     us_west: list[CandidateNode] = []
     for node in nodes:
         if node.port != 443 or node.is_cf:
             continue
         if min_clean_score > 0 and (node.clean_score is None or node.clean_score < min_clean_score):
+            continue
+        if max_jitter_ms > 0 and node.jitter_ms > max_jitter_ms:
+            continue
+        if max_ttfb_ms > 0 and node.ttfb_ms > max_ttfb_ms:
             continue
         cc = get_node_country_code(node, colo_map)
         colo = node.colo.upper().strip()
@@ -1354,6 +1360,15 @@ def select_asia_usw_443(
         out.extend(buckets[cc])
     out.extend(us_west)
     return out
+
+
+def split_fast_by_isp(items: list[tuple[str, CandidateNode]]) -> dict[str, list[tuple[str, CandidateNode]]]:
+    """Build per-ISP fast lists (each ISP plus generic entries) for direct single-carrier consumption."""
+    generic = [(isp, n) for isp, n in items if isp == "generic"]
+    return {
+        code: [(isp, n) for isp, n in items if isp == code] + generic
+        for code in ("ct", "cu", "cmcc")
+    }
 
 
 def write_outputs(
@@ -1386,8 +1401,9 @@ def write_outputs(
         colo_map=cmap,
     )
     region_top_nodes = [n for items in region_groups.values() for n in items]
-    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=per_region, colo_map=cmap, min_clean_score=65)
-    fast_443_items = select_fast_cn_443(qualified_all, per_isp=8)
+    asia_443_nodes = select_asia_usw_443(qualified_all, per_region=3, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
+    fast_443_items = select_fast_cn_443(qualified_all, per_isp=10)
+    fast_isp_map = split_fast_by_isp(fast_443_items)
 
     for filename, items in (
         ("top20.txt", top20_nodes),
@@ -1403,6 +1419,9 @@ def write_outputs(
 
     fast_lines = format_fast_endpoints(fast_443_items)
     (out_dir / "fast_443.txt").write_text("\n".join(fast_lines) + ("\n" if fast_lines else ""), encoding="utf-8")
+    for isp_code, isp_items in fast_isp_map.items():
+        isp_lines = format_fast_endpoints(isp_items)
+        (out_dir / f"fast_{isp_code}_443.txt").write_text("\n".join(isp_lines) + ("\n" if isp_lines else ""), encoding="utf-8")
 
     regions_dir = out_dir / "regions"
     regions_dir.mkdir(parents=True, exist_ok=True)
@@ -1431,6 +1450,9 @@ def write_outputs(
             "selected_region_top5": len(region_top_nodes),
             "selected_asia_443": len(asia_443_nodes),
             "selected_fast_443": len(fast_443_items),
+            "selected_fast_ct_443": len(fast_isp_map["ct"]),
+            "selected_fast_cu_443": len(fast_isp_map["cu"]),
+            "selected_fast_cmcc_443": len(fast_isp_map["cmcc"]),
             "regions": {k: len(v) for k, v in region_groups.items()},
             "regions_zh": {get_country_zh(k): len(v) for k, v in region_groups.items()},
         },

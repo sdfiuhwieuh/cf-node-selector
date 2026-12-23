@@ -280,7 +280,7 @@ class SelectNodesTests(unittest.TestCase):
         grouped = sn.select_per_region(nodes, per_region=5)
         self.assertEqual(list(grouped.keys())[:3], ["HK", "JP", "SG"])
 
-        picked = sn.select_asia_usw_443(nodes, per_region=5, min_clean_score=65)
+        picked = sn.select_asia_usw_443(nodes, per_region=3, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
         self.assertEqual(
             [(n.ip, n.colo) for n in picked],
             [
@@ -288,6 +288,18 @@ class SelectNodesTests(unittest.TestCase):
                 ("43.170.1.1", "NRT"),
             ],
         )
+
+        # Drops jittery/slow ProxyIPs and caps each region at 3 entries.
+        noisy = [
+            sn.CandidateNode("103.97.2.1", 443, False, colo="HKG", ip_country="HK", clean_score=100, ttfb_ms=150, jitter_ms=80),   # high jitter -> dropped
+            sn.CandidateNode("103.97.2.2", 443, False, colo="HKG", ip_country="HK", clean_score=100, ttfb_ms=750, jitter_ms=10),   # high ttfb -> dropped
+            *[
+                sn.CandidateNode(f"103.97.2.{10 + i}", 443, False, colo="HKG", ip_country="HK", clean_score=100, ttfb_ms=120 + i, jitter_ms=5)
+                for i in range(5)
+            ],
+        ]
+        capped = sn.select_asia_usw_443(noisy, per_region=3, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
+        self.assertEqual([n.ip for n in capped], ["103.97.2.10", "103.97.2.11", "103.97.2.12"])
 
     def test_fast_cn_443_and_formatting(self) -> None:
         nodes = [
@@ -298,7 +310,7 @@ class SelectNodesTests(unittest.TestCase):
             sn.CandidateNode("162.159.3.1", 443, True, isp_tags={"cu"}, upstream_ms=71.0, colo="ORD", clean_score=40),
             sn.CandidateNode("104.16.4.1", 443, True, isp_tags=set(), upstream_ms=80.0, colo="PDX", clean_score=40),
         ]
-        fast = sn.select_fast_cn_443(nodes, per_isp=8)
+        fast = sn.select_fast_cn_443(nodes, per_isp=10)
         lines = sn.format_fast_endpoints(fast)
         self.assertEqual(
             lines,
@@ -311,6 +323,10 @@ class SelectNodesTests(unittest.TestCase):
             ],
         )
         self.assertTrue(all("MB/s" not in l and "PDX" not in l for l in lines))
+        split_map = sn.split_fast_by_isp(fast)
+        self.assertEqual([n.ip for _, n in split_map["ct"]], ["104.18.1.2", "104.18.1.1", "104.16.4.1"])
+        self.assertEqual([n.ip for _, n in split_map["cu"]], ["162.159.3.1", "104.16.4.1"])
+        self.assertEqual([n.ip for _, n in split_map["cmcc"]], ["172.64.2.1", "104.16.4.1"])
 
         # Fallback to lowest-TTFB official CF 443 when no upstream_ms exists.
         fb = sn.select_fast_cn_443([
