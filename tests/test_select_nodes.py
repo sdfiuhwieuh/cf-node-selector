@@ -315,14 +315,14 @@ class SelectNodesTests(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                "104.18.1.2:443#电信01 | 62ms",
-                "104.18.1.1:443#电信02 | 95ms",
-                "162.159.3.1:443#联通01 | 71ms",
-                "172.64.2.1:443#移动01 | 58ms",
-                "104.16.4.1:443#优选01 | 80ms",
+                "104.18.1.2:443#电信01 | 美国",
+                "104.18.1.1:443#电信02 | 美国",
+                "162.159.3.1:443#联通01 | 美国",
+                "172.64.2.1:443#移动01 | 美国",
+                "104.16.4.1:443#优选01 | 美国",
             ],
         )
-        self.assertTrue(all("MB/s" not in l and "PDX" not in l for l in lines))
+        self.assertTrue(all("MB/s" not in l and "PDX" not in l and "ms" not in l for l in lines))
         split_map = sn.split_fast_by_isp(fast)
         self.assertEqual([n.ip for _, n in split_map["ct"]], ["104.18.1.2", "104.18.1.1", "104.16.4.1"])
         self.assertEqual([n.ip for _, n in split_map["cu"]], ["162.159.3.1", "104.16.4.1"])
@@ -376,9 +376,41 @@ class SelectNodesTests(unittest.TestCase):
             fast, asia, measure_fn=fake_measure, max_fast_tcp_ms=250.0, max_asia_tcp_ms=200.0
         )
         self.assertEqual([n.ip for isp, n in r_fast if isp == "ct"], ["172.64.229.71", "172.64.155.159"])
-        self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.229.71:443#电信01 | NRT | 122ms")
+        self.assertEqual(sn.format_fast_endpoints(r_fast, cn_stats)[0], "172.64.229.71:443#电信01 | 日本")
         self.assertNotIn("78.105.183.2", [n.ip for n in r_asia])
         self.assertEqual(gp_sum["asia_dropped"], 1)
+
+        # Hot-region fast_ct_443 builder prefers low-latency SG ProxyIP over CF SIN and drops >300ms ProxyIPs.
+        ct_cf = [
+            sn.CandidateNode("172.64.229.71", 443, True, isp_tags={"ct"}),     # NRT -> JP
+            sn.CandidateNode("172.64.155.159", 443, True, isp_tags={"ct"}),    # SIN -> SG
+        ]
+        qualified = [
+            *ct_cf,
+            sn.CandidateNode("61.15.60.54", 443, False, ip_country="HK", colo="HKG", clean_score=100),
+            sn.CandidateNode("123.111.169.70", 443, False, ip_country="KR", colo="ICN", clean_score=80),
+            sn.CandidateNode("203.0.113.10", 443, False, ip_country="SG", colo="SIN", clean_score=50),
+            sn.CandidateNode("203.0.113.99", 443, False, ip_country="TW", colo="TPE", clean_score=100),  # slow >300ms -> dropped
+        ]
+        def fake_ct_proxy(ip: str, isps: list[str]):
+            tbl = {
+                "61.15.60.54": {"ct": {"tcp_ms": 55.0, "tls_ms": 60.0, "colo": "HKG"}},
+                "203.0.113.10": {"ct": {"tcp_ms": 92.0, "tls_ms": 95.0, "colo": "SIN"}},
+                "203.0.113.99": {"ct": {"tcp_ms": 360.0, "tls_ms": 380.0, "colo": "TPE"}},
+            }
+            return tbl.get(ip, {}), False
+        hot, _ = sn.build_ct_hot_fast_list(ct_cf, qualified, cn_stats, per_region=5, measure_fn=fake_ct_proxy)
+        hot_lines = sn.format_fast_endpoints(hot, cn_stats)
+        self.assertEqual(
+            hot_lines,
+            [
+                "61.15.60.54:443#电信01 | 香港",
+                "172.64.229.71:443#电信02 | 日本",
+                "123.111.169.70:443#电信03 | 韩国",
+                "203.0.113.10:443#电信04 | 新加坡",
+                "172.64.155.159:443#电信05 | 新加坡",
+            ],
+        )
 
         # Rate-limit fallback keeps original lists intact.
         fb_fast, fb_asia, _, fb_sum = sn.refine_with_globalping(

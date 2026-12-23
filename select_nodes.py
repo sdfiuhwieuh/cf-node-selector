@@ -1455,12 +1455,12 @@ def refine_with_globalping(
                     out[ip] = res
         return out
 
-    # 1. Per-ISP fast_443 check (CT probes 25 to find NRT ahead of congested SIN; generic probed via CT: <= 101 total w/ asia).
+    # 1. Per-ISP fast_443 check (CT=20, CU=10, CMCC=10, generic via CT=10 -> <= 50 probes).
     fast_by_isp: dict[str, list[CandidateNode]] = {"ct": [], "cu": [], "cmcc": [], "generic": []}
     for isp, n in fast_items:
         fast_by_isp.setdefault(isp, []).append(n)
     ip_isps: dict[str, list[str]] = {}
-    probe_limits = {"ct": max_ct_probe, "cu": max_fast_probe_per_isp, "cmcc": max_fast_probe_per_isp}
+    probe_limits = {"ct": min(max_ct_probe, 20), "cu": min(max_fast_probe_per_isp, 10), "cmcc": min(max_fast_probe_per_isp, 10)}
     for isp in ("ct", "cu", "cmcc"):
         for n in fast_by_isp[isp][:probe_limits[isp]]:
             ip_isps.setdefault(n.ip, []).append(isp)
@@ -1536,14 +1536,138 @@ def refine_with_globalping(
     for cc in ASIA_PRIORITY_REGIONS:
         refined_asia.extend(buckets[cc])
     refined_asia.extend(us_west)
+    # Also attach any CT probe data collected during asia_443 checks so hot-region CT builder can reuse it without double-probing.
+    for ip, info_map in asia_res.items():
+        if "ct" in info_map and (ip, "ct") not in cn_stats:
+            cn_stats[(ip, "ct")] = info_map["ct"]
     return refined_fast, refined_asia, cn_stats, summary
+
+
+HOT_CT_REGIONS = ("HK", "TW", "JP", "KR", "SG", "US")
+
+
+def resolve_fast_country_zh(
+    node: CandidateNode,
+    isp: str,
+    cn_stats: dict[tuple[str, str], dict] | None = None,
+    colo_map: dict[str, str] | None = None,
+) -> str:
+    """Resolve accurate Chinese landing/edge country name: CF uses ISP-specific Globalping colo; ProxyIP uses ip-api ip_country."""
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
+    if not node.is_cf and node.ip_country:
+        return get_country_zh(node.ip_country.upper().strip())
+    gp = (cn_stats or {}).get((node.ip, isp)) or ((cn_stats or {}).get((node.ip, "ct")) if isp == "generic" else None)
+    if gp and gp.get("colo"):
+        gp_cc = cmap.get(gp["colo"].upper().strip(), "")
+        if gp_cc:
+            return get_country_zh(gp_cc)
+    cc = get_node_country_code(node, cmap)
+    return get_country_zh(cc) if cc else "未知"
+
+
+def build_ct_hot_fast_list(
+    fast_ct_cf: list[CandidateNode],
+    qualified_all: list[CandidateNode],
+    cn_stats: dict[tuple[str, str], dict],
+    *,
+    colo_map: dict[str, str] | None = None,
+    per_region: int = 5,
+    max_proxy_probe_per_region: int = 8,
+    max_tcp_ms: float = 300.0,
+    measure_fn=None,
+) -> tuple[list[tuple[str, CandidateNode]], int]:
+    """Build Telecom fast_ct_443 covering HK/TW/JP/KR/SG/US (<=per_region each) using CF edge + ip-api-verified ProxyIPs."""
+    cmap = colo_map if colo_map is not None else COLO_TO_COUNTRY
+    fn = measure_fn or _globalping_measure
+    proxy_by_cc: dict[str, list[CandidateNode]] = {cc: [] for cc in HOT_CT_REGIONS}
+    for n in qualified_all:
+        if n.port != 443 or n.is_cf:
+            continue
+        cc = (n.ip_country or "").upper().strip()
+        if cc in proxy_by_cc:
+            proxy_by_cc[cc].append(n)
+    for cc in HOT_CT_REGIONS:
+        proxy_by_cc[cc].sort(key=lambda n: (n.ttfb_ms, n.jitter_ms, -(n.clean_score or 0)))
+
+    # Probe uncached top ProxyIP candidates via China Telecom AS4134 only (reusing asia_443 CT hits).
+    to_probe: list[str] = []
+    seen_probe: set[str] = set()
+    for cc in HOT_CT_REGIONS:
+        for n in proxy_by_cc[cc][:max_proxy_probe_per_region]:
+            if (n.ip, "ct") not in cn_stats and n.ip not in seen_probe:
+                seen_probe.add(n.ip)
+                to_probe.append(n.ip)
+
+    probes_sent = 0
+    rate_limited = False
+    if to_probe and (measure_fn is not None or cn_stats):
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs = {pool.submit(fn, ip, ["ct"]): ip for ip in to_probe}
+            for fut in as_completed(futs):
+                ip = futs[fut]
+                probes_sent += 1
+                try:
+                    res, rl = fut.result()
+                except Exception:
+                    res, rl = {}, False
+                if rl:
+                    rate_limited = True
+                if res and "ct" in res:
+                    cn_stats[(ip, "ct")] = res["ct"]
+
+    # Bucket official CF Telecom entries by their CT-probed landing country.
+    cf_by_cc: dict[str, list[CandidateNode]] = {cc: [] for cc in HOT_CT_REGIONS}
+    for n in fast_ct_cf:
+        gp = cn_stats.get((n.ip, "ct"))
+        if gp and gp.get("colo"):
+            cc = cmap.get(gp["colo"].upper().strip(), "")
+        else:
+            cc = get_node_country_code(n, cmap)
+        if cc in cf_by_cc:
+            cf_by_cc[cc].append(n)
+
+    out: list[tuple[str, CandidateNode]] = []
+    used_ips: set[str] = set()
+    for cc in HOT_CT_REGIONS:
+        cf_cands = cf_by_cc[cc]
+        # Filter ProxyIPs by CT latency <= max_tcp_ms when verified; keep fallback order on total probe outage.
+        px_ok: list[tuple[float, int, CandidateNode]] = []
+        px_untested: list[CandidateNode] = []
+        for n in proxy_by_cc[cc]:
+            gp = cn_stats.get((n.ip, "ct"))
+            if gp and gp.get("tcp_ms", 0) > 0:
+                if gp["tcp_ms"] <= max_tcp_ms:
+                    px_ok.append((gp["tcp_ms"], -(n.clean_score or 0), n))
+            else:
+                px_untested.append(n)
+        px_ok.sort(key=lambda x: (x[0], x[1]))
+        px_chosen = [n for _, _, n in px_ok]
+        if not px_chosen and (rate_limited or not cn_stats):
+            px_chosen = px_untested
+
+        # For SG, prefer low-latency ProxyIPs ahead of congested CF SIN; for other regions prefer CF first then ProxyIP fill.
+        ordered = (px_chosen + cf_cands) if cc == "SG" else (cf_cands + px_chosen)
+        count = 0
+        for n in ordered:
+            if n.ip in used_ips:
+                continue
+            gp = cn_stats.get((n.ip, "ct"))
+            if cc == "SG" and n.is_cf and gp and gp.get("tcp_ms", 0) > max_tcp_ms:
+                continue
+            used_ips.add(n.ip)
+            out.append(("ct", n))
+            count += 1
+            if count >= per_region:
+                break
+    return out, probes_sent
 
 
 def format_fast_endpoints(
     items: list[tuple[str, CandidateNode]],
     cn_stats: dict[tuple[str, str], dict] | None = None,
+    colo_map: dict[str, str] | None = None,
 ) -> list[str]:
-    """Format fast domestic nodes as `host:port#电信01 | NRT | 63ms` when Globalping-verified, else `host:port#电信01 | 68ms`."""
+    """Format fast domestic nodes strictly as `host:port#电信01 | 日本` (no ms, no trailing pipe, accurate country)."""
     label_map = {"ct": "电信", "cu": "联通", "cmcc": "移动", "generic": "优选"}
     counts: dict[str, int] = {}
     lines: list[str] = []
@@ -1551,16 +1675,8 @@ def format_fast_endpoints(
         counts[isp] = counts.get(isp, 0) + 1
         host = f"[{node.ip}]" if ":" in node.ip else node.ip
         tag = f"{label_map.get(isp, '优选')}{counts[isp]:02d}"
-        gp = (cn_stats or {}).get((node.ip, isp))
-        if gp and gp.get("tcp_ms", 0) > 0:
-            colo_part = f" | {gp['colo']}" if gp.get("colo") else ""
-            lines.append(f"{host}:{node.port}#{tag}{colo_part} | {round(gp['tcp_ms'])}ms")
-            continue
-        ms_val = node.upstream_ms if (node.upstream_ms is not None and node.upstream_ms > 0) else node.ttfb_ms
-        if ms_val and ms_val > 0:
-            lines.append(f"{host}:{node.port}#{tag} | {round(ms_val)}ms")
-        else:
-            lines.append(f"{host}:{node.port}#{tag}")
+        country_zh = resolve_fast_country_zh(node, isp, cn_stats, colo_map)
+        lines.append(f"{host}:{node.port}#{tag} | {country_zh}")
     return lines
 
 
@@ -1644,7 +1760,7 @@ def write_outputs(
     gp_summary: dict = {"enabled": False}
     if enable_globalping:
         asia_candidates = select_asia_usw_443(qualified_all, per_region=4, colo_map=cmap, min_clean_score=65, max_jitter_ms=50.0, max_ttfb_ms=600.0)
-        fast_candidates = select_fast_cn_443(qualified_all, per_isp=25)
+        fast_candidates = select_fast_cn_443(qualified_all, per_isp=20)
         fast_443_items, asia_443_nodes, cn_stats, gp_summary = refine_with_globalping(
             fast_candidates,
             asia_candidates,
@@ -1658,6 +1774,23 @@ def write_outputs(
         fast_443_items = select_fast_cn_443(qualified_all, per_isp=10)
     fast_isp_map = split_fast_by_isp(fast_443_items)
 
+    # Expand fast_ct_443.txt with HK/TW/JP/KR/SG/US (<=5 each) using CF + ip-api-verified ProxyIPs.
+    ct_cf_only = [n for isp, n in fast_443_items if isp == "ct"]
+    generic_tail = [(isp, n) for isp, n in fast_443_items if isp == "generic"]
+    ct_hot_items, ct_hot_probes = build_ct_hot_fast_list(
+        ct_cf_only,
+        qualified_all,
+        cn_stats,
+        colo_map=cmap,
+        per_region=5,
+        measure_fn=None if enable_globalping else (lambda ip, isps: ({}, False)),
+    )
+    if enable_globalping:
+        gp_summary["ct_hot_probes"] = ct_hot_probes
+        gp_summary["probes_sent"] = gp_summary.get("probes_sent", 0) + ct_hot_probes
+    if ct_hot_items:
+        fast_isp_map["ct"] = ct_hot_items + generic_tail
+
     for filename, items in (
         ("top20.txt", top20_nodes),
         ("best.txt", best_nodes),
@@ -1670,10 +1803,10 @@ def write_outputs(
         lines = format_ranked_endpoints(items, cmap)
         (out_dir / filename).write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
-    fast_lines = format_fast_endpoints(fast_443_items, cn_stats)
+    fast_lines = format_fast_endpoints(fast_443_items, cn_stats, cmap)
     (out_dir / "fast_443.txt").write_text("\n".join(fast_lines) + ("\n" if fast_lines else ""), encoding="utf-8")
     for isp_code, isp_items in fast_isp_map.items():
-        isp_lines = format_fast_endpoints(isp_items, cn_stats)
+        isp_lines = format_fast_endpoints(isp_items, cn_stats, cmap)
         (out_dir / f"fast_{isp_code}_443.txt").write_text("\n".join(isp_lines) + ("\n" if isp_lines else ""), encoding="utf-8")
 
     regions_dir = out_dir / "regions"
