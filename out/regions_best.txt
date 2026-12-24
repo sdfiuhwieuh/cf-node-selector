@@ -37,8 +37,8 @@ ctcc.cloudflare.seeck.cn:443#电信01
 cucc.cloudflare.seeck.cn:443#联通01
 cmcc.cloudflare.seeck.cn:443#移动01
 cloudflare.seeck.cn:443#三网01
-101yaoye.com:443#优选01
-academy.7shifts.com:443#优选02
-www.bis.gov:443#优选03
-wppaunz.com:443#优选04
-cf.legspcpd.top:443#优选05
+cfsaas.080112.xyz:443#优选01
+www.jp.pima.gov:443#优选02
+academy.7shifts.com:443#优选03
+yg9.ygkkk.dpdns.org:443#优选04
+china-mobile.cname.cloudflare.468123.xyz:443#优选05
