@@ -37,8 +37,8 @@ ctcc.cloudflare.seeck.cn:443#电信01
 cucc.cloudflare.seeck.cn:443#联通01
 cmcc.cloudflare.seeck.cn:443#移动01
 cloudflare.seeck.cn:443#三网01
-cfip-ct.stoeaves.us.ci:443#优选01
-cfsaas.080112.xyz:443#优选02
-jobsdb.com:443#优选03
-img.css.sd:443#优选04
-cfgo.timelate.com:443#优选05
+jobsdb.com:443#优选01
+www.wto.org:443#优选02
+cd.cloudflare.19931110.xyz:443#优选03
+www.shopify.com:443#优选04
+mfa.gov.ua:443#优选05
